@@ -3,7 +3,6 @@ import { initAvoidRouter } from '@joint/router-avoid';
 import type { RouterService } from '@joint/router-avoid';
 import type { dia } from '@joint/plus';
 import { useEffect, useState } from 'react';
-import wasmUrl from 'libavoid-wasm?url';
 import { setLinkAwaiting } from './awaiting';
 import { IDEAL_NUDGING_DISTANCE, SHAPE_BUFFER_DISTANCE } from './settings';
 
@@ -57,9 +56,6 @@ export function useAvoidRouter(): RoutingStatus {
 
         initAvoidRouter(graph, {
             worker: true,
-            // The wasm binary as a Vite asset URL (see `vite.config.ts`); the
-            // package forwards it into its worker, where Libavoid loads it.
-            libavoidFilePath: wasmUrl,
             shapeBufferDistance: SHAPE_BUFFER_DISTANCE,
             idealNudgingDistance: IDEAL_NUDGING_DISTANCE,
         }).then((routerService) => {

@@ -163,13 +163,13 @@ terminates the worker.
 
 ### The `.wasm` file
 
-Libavoid is WebAssembly, and the package's worker has to be handed the URL of
-the binary — a worker has no `document` to derive it from. `libavoid-js` does
-not export `dist/libavoid.wasm` as a subpath, so `vite.config.ts` locates the
-file next to the package entry point and aliases it, letting `?url` treat it as
-an ordinary asset: hashed and emitted by the build, served from `node_modules`
-in dev. The hook passes that URL to `initAvoidRouter` as `libavoidFilePath`,
-and the package forwards it into its worker, where Libavoid loads it.
+Libavoid is WebAssembly. `libavoid-js` (a dependency of `@joint/router-avoid`,
+not of the demo) locates its binary with
+`new URL('libavoid.wasm', import.meta.url)`, which Vite recognizes: the build
+hashes and emits the file next to the worker chunk, and dev serves it straight
+from `node_modules`. No configuration is needed, and `initAvoidRouter` is
+called without a `libavoidFilePath` — pass one only to serve the binary from
+somewhere else.
 
 Shipping the `.wasm` as a separate file (rather than inlined into a JS bundle)
 is also what the library's LGPL license expects: the Libavoid binary stays a

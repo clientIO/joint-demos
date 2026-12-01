@@ -63,5 +63,5 @@ npm run start-web-worker-perf   # or: npm run build-web-worker-perf
 
 ## Notes on bundling
 
-- `libavoid.wasm` is not bundled into the JavaScript — it is served as a separate file (Libavoid is LGPL-licensed) and copied to the output directory by `copy-webpack-plugin`; the package resolves it relative to the executing script at runtime.
+- `libavoid.wasm` is not bundled into the JavaScript — it is served as a separate file (Libavoid is LGPL-licensed). `libavoid-js`, a dependency of `@joint/router-avoid`, references it with `new URL('libavoid.wasm', import.meta.url)`, which webpack 5 emits to the output directory as an asset automatically — the demo does not depend on `libavoid-js` directly and needs no extra configuration.
 - The package's routing worker is a module worker created with `new Worker(new URL(...), import.meta.url)`, which webpack 5 detects and bundles automatically into a separate chunk — no extra configuration needed.

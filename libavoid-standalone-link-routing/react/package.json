@@ -18,7 +18,6 @@
     "@joint/plus": "4.3.4",
     "@joint/react-plus": "4.3.4",
     "@joint/router-avoid": "4.3.2",
-    "libavoid-js": "0.4.5",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
   },
