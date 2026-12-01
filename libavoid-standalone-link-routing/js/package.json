@@ -19,8 +19,7 @@
   },
   "dependencies": {
     "@joint/core": "4.3.4",
-    "@joint/router-avoid": "4.3.2",
-    "libavoid-js": "0.4.5"
+    "@joint/router-avoid": "4.3.2"
   },
   "devDependencies": {
     "copy-webpack-plugin": "5.1.1",
