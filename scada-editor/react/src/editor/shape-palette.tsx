@@ -13,6 +13,14 @@ import { useDiagramMeta } from './diagram-meta';
 import { createConnection, createShape, nextTag } from './new-cells';
 import { usePreferences } from './preferences';
 
+// How far the pointer moves on a tile (px) before it drags the shape: less is a click.
+const DRAG_THRESHOLD = 4;
+// The primary button in the `buttons` of a pointer event.
+const PRIMARY_BUTTON = 1;
+
+/** Whether the primary button (a mouse's left one, a touch, a pen) is down during the event. */
+const isPrimaryPressed = (event: PointerEvent<HTMLButtonElement>) => (event.buttons & PRIMARY_BUTTON) !== 0;
+
 // The side of a tile's preview (px): every shape is scaled into it.
 const PREVIEW_SIZE = 56;
 const CONNECTION_KINDS: readonly ConnectionKind[] = ['Pipe', 'Wire', 'SignalLine', 'Arrow', 'Conveyor'];
@@ -47,6 +55,9 @@ function keyOf(item: PaletteItem): string {
         case 'image': return imageKeyOf(item.imageId);
     }
 }
+
+/** What a click on the item previews in the side panel: its kind (an image: its own key). */
+const previewKeyOf = (item: PaletteItem): string => (item.type === 'image' ? keyOf(item) : kindOf(item));
 
 const groupOf = (item: PaletteItem): PaletteGroup | 'Custom' => {
     switch (item.type) {
@@ -125,16 +136,20 @@ function ShapePreview({ spec }: { readonly spec: ShapeSpec }) {
 
 interface ItemProps {
     readonly item: PaletteItem;
+    /** Shown in the side panel: outlined. */
+    readonly isPreviewed: boolean;
     readonly onPreview: (kind: string) => void;
 }
 
 /** A tile: dragged onto the canvas adds the shape (with the next free ID of its series), clicked previews it. */
-function PaletteTile({ item, onPreview }: ItemProps) {
+function PaletteTile({ item, isPreviewed, onPreview }: ItemProps) {
     const { startCellDrag } = useStencil();
     const { graph } = useGraph();
     const title = titleOf(item);
+    // Where the primary button went down on the tile, until it drags (or the click ends).
+    const pressedAt = useRef<{ readonly x: number; readonly y: number } | null>(null);
 
-    const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    const startDrag = (event: PointerEvent<HTMLButtonElement>) => {
         const tags = graph.getCells().flatMap((cell) => {
             const data: unknown = cell.get('data');
             return isShapeData(data) && data.tag ? [data.tag] : [];
@@ -153,13 +168,51 @@ function PaletteTile({ item, onPreview }: ItemProps) {
         startCellDrag(createShape(spec, { tag }), event);
     };
 
+    /*
+     * The drag starts once the pointer moves: a click previews the tile. (A drag of the stencil started and ended in
+     * place - a click - leaves its copy of the shape over the tile.)
+     */
+    const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+        pressedAt.current = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
+    };
+    const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+        const start = pressedAt.current;
+        // The release went elsewhere (out of the window, a canceled touch): nothing is pressed any more.
+        if (start && !isPrimaryPressed(event)) {
+            pressedAt.current = null;
+            return;
+        }
+        if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) < DRAG_THRESHOLD) {
+            return;
+        }
+        pressedAt.current = null;
+        startDrag(event);
+    };
+    // Out of the tile before the next move is seen: the drag starts there.
+    const onPointerLeave = (event: PointerEvent<HTMLButtonElement>) => {
+        if (pressedAt.current) {
+            pressedAt.current = null;
+            if (isPrimaryPressed(event)) {
+                startDrag(event);
+            }
+        }
+    };
+    const release = () => {
+        pressedAt.current = null;
+    };
+
     return (
         <li>
             <button
                 type="button"
                 onPointerDown={onPointerDown}
-                onClick={() => onPreview(item.type === 'image' ? keyOf(item) : kindOf(item))}
-                className="flex w-full touch-none flex-col overflow-hidden items-center gap-1 rounded-md border border-transparent px-1 py-2 text-ink-2 hover:border-rule hover:bg-paper focus-visible:border-accent"
+                onPointerMove={onPointerMove}
+                onPointerLeave={onPointerLeave}
+                onPointerUp={release}
+                onPointerCancel={release}
+                onClick={() => onPreview(previewKeyOf(item))}
+                aria-current={isPreviewed ? 'true' : undefined}
+                className="flex w-full touch-none flex-col overflow-hidden items-center gap-1 rounded-md border border-transparent px-1 py-2 text-ink-2 hover:border-rule hover:bg-paper focus-visible:border-accent aria-[current=true]:border-accent aria-[current=true]:bg-paper"
                 aria-label={title}
                 title={`${title}: drag onto the diagram, click for its preview`}
             >
@@ -182,12 +235,14 @@ interface SectionProps {
     readonly title: string;
     readonly icon?: 'favorites' | 'in-use' | 'custom';
     readonly items: readonly PaletteItem[];
+    /** What the side panel previews, if anything: its tile outlined. */
+    readonly previewed: string | null;
     readonly onPreview: (kind: string) => void;
     /** Under the header (the upload of the Custom group): the section is shown without items too. */
     readonly action?: ReactNode;
 }
 
-function PaletteSection({ title, icon, items, onPreview, action }: SectionProps) {
+function PaletteSection({ title, icon, items, previewed, onPreview, action }: SectionProps) {
     const [isOpen, setIsOpen] = useState(true);
     if (items.length === 0 && !action) {
         return null;
@@ -206,7 +261,7 @@ function PaletteSection({ title, icon, items, onPreview, action }: SectionProps)
             {isOpen && action}
             {isOpen && items.length > 0 && (
                 <ul className="grid grid-cols-3 gap-0.5 px-1 pb-2">
-                    {items.map((item) => <PaletteTile key={keyOf(item)} item={item} onPreview={onPreview} />)}
+                    {items.map((item) => <PaletteTile key={keyOf(item)} item={item} isPreviewed={previewKeyOf(item) === previewed} onPreview={onPreview} />)}
                 </ul>
             )}
         </section>
@@ -228,8 +283,8 @@ function UploadImages() {
         }));
     };
     return (
-        <div className="px-3 pb-2">
-            <button type="button" className="key w-full justify-center" title="Upload images (PNG, JPEG, SVG, ...) as shapes of your own" onClick={() => input.current?.click()}>
+        <div className="px-4 pt-1 pb-2">
+            <button type="button" className="flex h-8 w-full items-center justify-center gap-2 rounded-md border border-dashed border-rule-2 text-sm text-ink-2 hover:border-accent hover:text-ink focus-visible:border-accent" title="Upload images (PNG, JPEG, SVG, ...) as shapes of your own" onClick={() => input.current?.click()}>
                 <Upload className="size-4" aria-hidden /> Upload images
             </button>
             <input
@@ -249,11 +304,18 @@ function UploadImages() {
     );
 }
 
+interface ShapePaletteProps {
+    /** What the side panel previews, if anything: its tile outlined. */
+    readonly previewed: string | null;
+    /** A tile clicked: its kind (an image: its own key) to preview in the side panel. */
+    readonly onPreview: (kind: string) => void;
+}
+
 /**
  * The palette: a search, the favorites, the shapes in use, then every group. Drag a shape onto the canvas to add it,
  * click it to preview it in the side panel.
  */
-export function ShapePalette({ onPreview }: { readonly onPreview: (kind: string) => void }) {
+export function ShapePalette({ previewed, onPreview }: ShapePaletteProps) {
     const [query, setQuery] = useState('');
     const { meta } = useDiagramMeta();
     const [preferences] = usePreferences();
@@ -273,11 +335,11 @@ export function ShapePalette({ onPreview }: { readonly onPreview: (kind: string)
                 </label>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
-                <PaletteSection title="Favorites" icon="favorites" items={favorites} onPreview={onPreview} />
-                {preferences.inUseGroup && <PaletteSection title="In Use" icon="in-use" items={inUse} onPreview={onPreview} />}
-                <PaletteSection title="Custom" icon="custom" items={imageItemsOf(meta.images).filter(matches)} onPreview={onPreview} action={<UploadImages />} />
+                <PaletteSection title="Favorites" icon="favorites" items={favorites} previewed={previewed} onPreview={onPreview} />
+                {preferences.inUseGroup && <PaletteSection title="In Use" icon="in-use" items={inUse} previewed={previewed} onPreview={onPreview} />}
+                <PaletteSection title="Custom" icon="custom" items={imageItemsOf(meta.images).filter(matches)} previewed={previewed} onPreview={onPreview} action={<UploadImages />} />
                 {PALETTE_GROUPS.map((group) => (
-                    <PaletteSection key={group} title={group} items={ITEMS.filter((item) => groupOf(item) === group && matches(item))} onPreview={onPreview} />
+                    <PaletteSection key={group} title={group} items={ITEMS.filter((item) => groupOf(item) === group && matches(item))} previewed={previewed} onPreview={onPreview} />
                 ))}
             </div>
         </div>

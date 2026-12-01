@@ -1,9 +1,15 @@
+import type { dia } from '@joint/plus';
+import type { CellId, CellRecord, Computed } from '@joint/react-plus';
 import { defineShape } from '../define-shape';
+import { isShapeData } from '../shape-data';
 import type { ShapeSpec } from '../types';
 import { CustomImageDrawing, GroupDrawing, ScreenDrawing } from './drawings';
 
 // The smallest size of an image: a step of the size (two grid steps).
 const IMAGE_MIN_SIZE = 20;
+
+/** The smallest side of the screen (px): resized on the canvas or typed in the settings. */
+export const SCREEN_MIN_SIZE = 200;
 
 /** The area run mode shows: one per diagram at most, edited in the settings. */
 export const SCREEN = defineShape({
@@ -13,7 +19,8 @@ export const SCREEN = defineShape({
     description: 'The area of the diagram the operator sees in run mode.',
     size: { width: 1920, height: 1080 },
     Drawing: ScreenDrawing,
-    resizable: false,
+    // Any size (edited with the settings open), not rotated.
+    resizable: { minWidth: SCREEN_MIN_SIZE, minHeight: SCREEN_MIN_SIZE },
     rotatable: false,
     layer: 'background',
     tagPrefix: null,
@@ -57,3 +64,15 @@ export const CUSTOM_IMAGE = defineShape({
 
 /** The shapes of the diagram itself: not in the palette's groups. */
 export const DIAGRAM_SHAPES: readonly ShapeSpec[] = [SCREEN, GROUP, CUSTOM_IMAGE];
+
+/** The screen of the diagram, if it has one. */
+export function screenOf(graph: dia.Graph): dia.Element | undefined {
+    return graph.getElements().find((element) => {
+        const data: unknown = element.get('data');
+        return isShapeData(data) && data.kind === SCREEN.kind;
+    });
+}
+
+/** The ID of the screen of the diagram, if it has one (a selector of the cells). */
+export const selectScreenId = (cells: ReadonlyArray<Computed<CellRecord>>): CellId | undefined =>
+    cells.find((cell) => cell.type === 'element' && isShapeData(cell.data) && cell.data.kind === SCREEN.kind)?.id;

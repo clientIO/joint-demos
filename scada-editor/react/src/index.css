@@ -132,8 +132,16 @@
     .key:hover:not(:disabled) {
         transform: translateY(-1px);
     }
-    .key:active:not(:disabled),
+    /* A toggle on stays in line with the other keys: pressed in, not lowered. */
     .key[aria-pressed=true] {
+        box-shadow: var(--shadow-key-press), var(--shadow-key);
+        background: var(--color-paper-3);
+    }
+    .key-primary[aria-pressed=true] {
+        box-shadow: var(--shadow-key-press), var(--shadow-key-accent);
+    }
+    /* A key held down goes down onto its base. */
+    .key:active:not(:disabled) {
         transform: translateY(2px);
         box-shadow: var(--shadow-key-press);
         background: var(--color-paper-3);

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
     Diagram,
     Stencil,
@@ -35,8 +35,8 @@ import { createShape } from './editor/new-cells';
 import { diagramOfFile, fileOfDiagram, type Diagram as DiagramFile } from './files/diagram-file';
 import { EXAMPLES, type Example } from './files/examples';
 import { INITIAL_LAYERS } from './plant/layers';
-import { SCREEN } from './shapes/diagram';
-import { useMediaQuery } from './ui/use-media-query';
+import { SCREEN, screenOf, selectScreenId } from './shapes/diagram';
+import { REDUCED_MOTION_QUERY, useMediaQuery } from './ui/use-media-query';
 import { DARK_QUERY, useTheme } from './ui/use-theme';
 
 // Undo steps kept: plenty for a session, bounded memory.
@@ -50,11 +50,16 @@ const isRegionSelectable: SelectionFilter = ({ model }) => {
 const EDIT_INTERACTIONS: InteractionsOptions = { keyboard: false, selectionRegion: { selectLinks: true, filter: isRegionSelectable } };
 // While the plant runs the diagram is not edited: no selection, no shortcuts of the diagram.
 const RUN_INTERACTIONS: InteractionsOptions = { keyboard: false, selection: false };
+// The screen shown: it fills the window, nothing pans nor zooms it.
+const SCREEN_INTERACTIONS: InteractionsOptions = { ...RUN_INTERACTIONS, paperScroller: false };
 const DIAGRAM_FILE_NAME = 'scada-diagram.json';
 
 /** Whether the diagram has a screen: in run mode it fills the window. */
 const selectHasScreen = (cells: ReadonlyArray<Computed<CellRecord>>): boolean =>
     cells.some((cell) => isShapeData(cell.data) && cell.data.kind === 'Screen');
+
+/** The IDs of the selected cells, as one string (a primitive: no re-render unless the selection changes). */
+const selectSelectedIds = (cells: ReadonlyArray<Computed<CellRecord>>): string => cells.map((cell) => cell.id).join(' ');
 
 /** The first example, opened on load. */
 const INITIAL: DiagramFile = diagramOfFile(EXAMPLES[0].json);
@@ -71,17 +76,22 @@ function download(url: string, fileName: string) {
 interface EditorProps {
     readonly isRunning: boolean;
     readonly setIsRunning: (isRunning: boolean) => void;
+    /** Run mode shows the screen (or stops showing it): the diagram's interactions are set above the editor. */
+    readonly onScreenShownChange: (isScreenShown: boolean) => void;
     readonly isDark: boolean;
     readonly onToggleTheme: () => void;
 }
 
 /** The editor inside the diagram: the toolbar, the palette, the canvas and the side panel, in two modes. */
-function Editor({ isRunning, setIsRunning, isDark, onToggleTheme }: EditorProps) {
+function Editor({ isRunning, setIsRunning, onScreenShownChange, isDark, onToggleTheme }: EditorProps) {
     const { meta } = useDiagramMeta();
     const { graph, resetCells, exportToJSON } = useGraph();
     const { resetHistory } = useGraphHistory();
     const { canUndo } = useGraphHistoryStack();
-    const { selectCells } = useSelectionCollection();
+    const { collection, selectCells } = useSelectionCollection();
+    const selectedIds = useCells(collection, selectSelectedIds);
+    const isAnySelected = selectedIds !== '';
+    const screenId = useCells(selectScreenId);
     const [isPaletteShown, setIsPaletteShown] = useState(true);
     const [isInspectorShown, setIsInspectorShown] = useState(true);
     const [panel, setPanel] = useState<PanelContent>({ kind: 'selection' });
@@ -92,6 +102,13 @@ function Editor({ isRunning, setIsRunning, isDark, onToggleTheme }: EditorProps)
     const exportImage = useExportImage();
     const hasScreen = useCells(selectHasScreen);
     const isPhone = useMediaQuery(PHONE_QUERY);
+    // The alarms only (nothing turning, flowing, ...) if the system asks for less motion.
+    const isReducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
+    // Run mode with a screen fills the window with it, locked (on a phone it is fitted, not locked).
+    const isScreenShown = isRunning && hasScreen && !isPhone;
+    useEffect(() => {
+        onScreenShownChange(isScreenShown);
+    }, [isScreenShown, onScreenShownChange]);
     const { paperScroller } = usePaperScroller(PAPER_ID);
     const main = useRef<HTMLElement>(null);
     const stencilDrag = useRef<StencilApi['startCellDrag'] | null>(null);
@@ -105,6 +122,32 @@ function Editor({ isRunning, setIsRunning, isDark, onToggleTheme }: EditorProps)
         const box = main.current?.getBoundingClientRect();
         return box ? box.left + box.width / 2 : null;
     };
+
+    /** What the side panel shows. The settings select the screen: it is moved and resized on the canvas while they are open. */
+    const changePanel = (next: PanelContent) => {
+        if (next.kind === 'settings') {
+            const screen = screenOf(graph);
+            selectCells(screen ? [screen] : []);
+        } else if (panel.kind === 'settings' && selectedIds === screenId) {
+            selectCells([]);
+        }
+        setPanel(next);
+    };
+
+    // Anything but the screen selected closes the settings: its inspector shows instead.
+    if (panel.kind === 'settings' && selectedIds !== '' && selectedIds !== screenId) {
+        setPanel({ kind: 'selection' });
+    }
+    /*
+     * The settings open (editing): the screen is selected with them - again when it comes back (enabled, an undo, back
+     * from run mode, another diagram opened).
+     */
+    const isSettingsOpen = panel.kind === 'settings' && !isRunning;
+    useEffect(() => {
+        if (isSettingsOpen && selectedIds === '' && screenId !== undefined) {
+            selectCells([screenId]);
+        }
+    }, [isSettingsOpen, selectedIds, screenId, selectCells]);
 
     /** The panels hidden or shown, the diagram where it is on the screen. */
     const setPanels = (palette: boolean, inspector: boolean) => {
@@ -154,7 +197,7 @@ function Editor({ isRunning, setIsRunning, isDark, onToggleTheme }: EditorProps)
         onNew: () => {
             const isReplaced = replaceDiagram({ ...EMPTY_META, favorites: meta.favorites, cells: [createShape(SCREEN)] }, 'Start a new diagram?');
             if (isReplaced) {
-                setPanel({ kind: 'settings' });
+                changePanel({ kind: 'settings' });
             }
         },
         onOpenFile: async (file: File) => {
@@ -171,7 +214,7 @@ function Editor({ isRunning, setIsRunning, isDark, onToggleTheme }: EditorProps)
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         },
         onExportImage: exportImage,
-        onToggleSettings: () => setPanel((current) => (current.kind === 'settings' ? { kind: 'selection' } : { kind: 'settings' })),
+        onToggleSettings: () => changePanel(panel.kind === 'settings' ? { kind: 'selection' } : { kind: 'settings' }),
         onToggleFind: () => (isFindOpen ? setIsFindOpen(false) : openFind()),
         onToggleLog: () => {
             setIsFindOpen(false);
@@ -193,14 +236,14 @@ function Editor({ isRunning, setIsRunning, isDark, onToggleTheme }: EditorProps)
     return (
         <EscapeLayersContext value={escapeLayers}>
             <StencilDragContext value={stencilDrag}>
-                <div className="scada-app flex h-full flex-col bg-paper text-ink" data-mode={isRunning ? 'run' : 'edit'} data-screen={isRunning && hasScreen && !isPhone ? 'shown' : undefined} data-animations={isRunning ? meta.animations : undefined}>
+                <div className="scada-app flex h-full flex-col bg-paper text-ink" data-mode={isRunning ? 'run' : 'edit'} data-screen={isScreenShown ? 'shown' : isSettingsOpen ? 'editable' : undefined} data-animations={isRunning ? (isReducedMotion ? 'alarms' : meta.animations) : undefined}>
                     <AppToolbar
                         {...actions}
                         isRunning={isRunning}
                         isDark={isDark}
                         isPaletteShown={isPaletteShown}
                         isInspectorShown={isInspectorShown}
-                        isSettingsOpen={panel.kind === 'settings'}
+                        isSettingsOpen={isSettingsOpen}
                         isFindOpen={isFindOpen}
                         isPhone={isPhone}
                     />
@@ -216,7 +259,14 @@ function Editor({ isRunning, setIsRunning, isDark, onToggleTheme }: EditorProps)
                         {!isRunning && !isPhone && (
                             <aside aria-label="Palette" hidden={!isPaletteShown} className="w-64 shrink-0 overflow-hidden border-r border-rule bg-paper-2">
                                 <Stencil paper={PAPER_ID} className="h-full">
-                                    <ShapePalette onPreview={(kind) => setPanel({ kind: 'preview', shape: kind })} />
+                                    <ShapePalette
+                                        previewed={panel.kind === 'preview' && isInspectorShown && !isAnySelected ? panel.shape : null}
+                                        onPreview={(kind) => {
+                                            // The preview takes the panel: not the inspector of a selection.
+                                            selectCells([]);
+                                            setPanel({ kind: 'preview', shape: kind });
+                                        }}
+                                    />
                                     <StencilDragBridge />
                                 </Stencil>
                             </aside>
@@ -224,7 +274,7 @@ function Editor({ isRunning, setIsRunning, isDark, onToggleTheme }: EditorProps)
                         <main ref={main} className="relative min-w-0 flex-1">
                             {/* On a phone the canvas is hidden under the examples, not removed: the texts are measured. */}
                             <div className={isPhone && !isRunning ? 'invisible size-full' : 'size-full'}>
-                                <DiagramCanvas isRunning={isRunning} hasMinimap={!isPhone} diagramVersion={diagramVersion} />
+                                <DiagramCanvas isRunning={isRunning} isScreenShown={isScreenShown} hasMinimap={!isPhone} diagramVersion={diagramVersion} />
                             </div>
                             {isPhone && !isRunning && (
                                 <PhoneExamples
@@ -241,7 +291,7 @@ function Editor({ isRunning, setIsRunning, isDark, onToggleTheme }: EditorProps)
                         </main>
                         {!isRunning && !isPhone && isInspectorShown && (
                             <aside aria-label="Inspector" className="w-80 shrink-0 overflow-y-auto border-l border-rule bg-paper-2">
-                                <SidePanel content={panel} onContentChange={setPanel} onOpenExample={openExample} />
+                                <SidePanel content={panel} onContentChange={changePanel} onOpenExample={openExample} />
                             </aside>
                         )}
                     </div>
@@ -258,12 +308,14 @@ export function ScadaApp(): ReactNode {
     const isSystemDark = useMediaQuery(DARK_QUERY);
     const isDark = theme === 'dark' || (theme === 'system' && isSystemDark);
     const [isRunning, setIsRunning] = useState(false);
+    const [isScreenShown, setIsScreenShown] = useState(false);
+    const interactions = !isRunning ? EDIT_INTERACTIONS : isScreenShown ? SCREEN_INTERACTIONS : RUN_INTERACTIONS;
 
     return (
         <PreferencesContext value={preferences}>
-            <Diagram initialLayers={INITIAL_LAYERS} initialCells={INITIAL.cells} history={HISTORY} clipboard interactions={isRunning ? RUN_INTERACTIONS : EDIT_INTERACTIONS}>
+            <Diagram initialLayers={INITIAL_LAYERS} initialCells={INITIAL.cells} history={HISTORY} clipboard interactions={interactions}>
                 <DiagramMetaProvider initialMeta={INITIAL_META}>
-                    <Editor isRunning={isRunning} setIsRunning={setIsRunning} isDark={isDark} onToggleTheme={() => setTheme(isDark ? 'light' : 'dark')} />
+                    <Editor isRunning={isRunning} setIsRunning={setIsRunning} onScreenShownChange={setIsScreenShown} isDark={isDark} onToggleTheme={() => setTheme(isDark ? 'light' : 'dark')} />
                 </DiagramMetaProvider>
             </Diagram>
         </PreferencesContext>

@@ -261,7 +261,8 @@ export function useEditorActions() {
 
     /** Locked: the pointer goes through, nothing connects, not selected. */
     const lock = () => {
-        const elements = selected().filter((cell) => cell.isElement());
+        // Not the screen: it is the area run mode shows, not a part of the drawing.
+        const elements = selected().filter((cell) => cell.isElement() && dataOfCell(cell)?.kind !== 'Screen');
         selectCells([]);
         transaction(() => {
             for (const element of elements) {
@@ -386,13 +387,14 @@ export function useEditorActions() {
     const elementBelow = (cell: dia.Cell, point: Point): dia.Element | undefined => {
         const top = drawOrder(graph, cell);
         return graph.findElementsAtPoint(point)
-            .filter((other) => other.id !== cell.id && !isLocked(other) && drawOrder(graph, other) < top)
+            .filter((other) => other.id !== cell.id && !isLocked(other) && dataOfCell(other)?.kind !== 'Screen' && drawOrder(graph, other) < top)
             .sort((a, b) => drawOrder(graph, b) - drawOrder(graph, a))[0];
     };
 
     /** All the unlocked cells of the kinds of the selection. */
     const sameType = () => {
         const kinds = new Set(selected().flatMap((cell) => dataOfCell(cell)?.kind ?? []));
+        kinds.delete('Screen');
         return graph.getCells().filter((cell) => kinds.has(dataOfCell(cell)?.kind ?? '') && !isLocked(cell));
     };
 

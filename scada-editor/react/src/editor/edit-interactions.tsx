@@ -56,6 +56,12 @@ function copyToDrag(view: dia.CellView, graph: dia.Graph): dia.Cell {
     return copy;
 }
 
+/** Whether the cell is the screen of the diagram. */
+function isScreenCell(cell: dia.Cell): boolean {
+    const data: unknown = cell.get('data');
+    return isShapeData(data) && data.kind === 'Screen';
+}
+
 /** The pointer on the canvas while editing (see above). */
 export function EditInteractions() {
     const { graph } = useGraph();
@@ -72,7 +78,8 @@ export function EditInteractions() {
     const onPress = (view: dia.CellView, event: dia.Event) => {
         selectedAtPress.current = collection.toArray();
         duplicatePress.current = null;
-        if (isDuplicateEvent(event)) {
+        // A copy of anything but the screen (one per diagram at most).
+        if (isDuplicateEvent(event) && !isScreenCell(view.model)) {
             view.preventDefaultInteraction(event);
             duplicatePress.current = view;
             return;

@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { useCells, useGraph, type CellRecord, type Computed } from '@joint/react-plus';
-import { SCREEN } from '../shapes/diagram';
+import { SCREEN, SCREEN_MIN_SIZE } from '../shapes/diagram';
 import { isShapeData } from '../shapes/shape-data';
 import { LABEL_SIZES, OUTLINE_WIDTHS, type DiagramStyle, type LabelContent, type LabelSize, type OutlineWidth } from '../shapes/style';
 import { useDiagramMeta } from './diagram-meta';
@@ -10,8 +10,7 @@ import { withoutKey } from './objects';
 import { createShape } from './new-cells';
 import { usePreferences } from './preferences';
 
-// The screen's size limits (px).
-const MIN_SCREEN_SIZE = 200;
+// The largest side of the screen (px).
 const MAX_SCREEN_SIZE = 10000;
 
 /** The screen of the diagram (one at most): its id and size, as one string so the panel re-renders only when it changes. */
@@ -36,8 +35,12 @@ export function DiagramSettings({ onClose }: { readonly onClose: () => void }) {
         if (typeof screenId !== 'string') {
             return;
         }
-        const clamp = (value: number) => Math.max(MIN_SCREEN_SIZE, Math.min(MAX_SCREEN_SIZE, Math.round(value)));
-        setCell(screenId, (previous) => (previous.type === 'element' ? { ...previous, size: { width: clamp(size.width ?? Number(width)), height: clamp(size.height ?? Number(height)) } } : previous));
+        // The side typed in only: the other one stays as it is.
+        const clamp = (value: number) => Math.max(SCREEN_MIN_SIZE, Math.min(MAX_SCREEN_SIZE, Math.round(value)));
+        setCell(screenId, (previous) => (previous.type === 'element' ? {
+            ...previous,
+            size: { width: size.width === undefined ? Number(width) : clamp(size.width), height: size.height === undefined ? Number(height) : clamp(size.height) },
+        } : previous));
     };
     return (
         <div className="grid gap-5 p-4">
@@ -59,8 +62,8 @@ export function DiagramSettings({ onClose }: { readonly onClose: () => void }) {
                 />
                 {screenId !== undefined && (
                     <div className="grid grid-cols-2 gap-2">
-                        <NumberField label="Width" value={Number(width)} min={MIN_SCREEN_SIZE} max={MAX_SCREEN_SIZE} step={10} onCommit={(value) => resizeScreen({ width: value })} />
-                        <NumberField label="Height" value={Number(height)} min={MIN_SCREEN_SIZE} max={MAX_SCREEN_SIZE} step={10} onCommit={(value) => resizeScreen({ height: value })} />
+                        <NumberField label="Width" value={Number(width)} min={SCREEN_MIN_SIZE} max={MAX_SCREEN_SIZE} step={10} onCommit={(value) => resizeScreen({ width: value })} />
+                        <NumberField label="Height" value={Number(height)} min={SCREEN_MIN_SIZE} max={MAX_SCREEN_SIZE} step={10} onCommit={(value) => resizeScreen({ height: value })} />
                     </div>
                 )}
             </FieldGroup>

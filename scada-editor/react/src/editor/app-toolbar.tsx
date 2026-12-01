@@ -144,11 +144,12 @@ export function AppToolbar(props: AppToolbarProps) {
                     <IconKey label="Redo" hint={`Redo (${MODIFIER_KEY}Y)`} onClick={redo} isDisabled={!canRedo}><Redo2 className={iconSize} aria-hidden /></IconKey>
                 </Group>
             )}
-            <Group>
+            {/* Hidden while run mode shows the screen: it fills the window, not zoomed (see `canvas.css`). */}
+            <div className="scada-zoom-keys flex items-center gap-1">
                 <IconKey label="Zoom out" onClick={() => setZoom((zoom) => zoom / ZOOM_STEP)}><ZoomOut className={iconSize} aria-hidden /></IconKey>
                 <IconKey label="Zoom in" onClick={() => setZoom((zoom) => zoom * ZOOM_STEP)}><ZoomIn className={iconSize} aria-hidden /></IconKey>
                 <IconKey label="Zoom to fit" hint="Zoom to fit the diagram" onClick={() => zoomToFit(FIT_OPTIONS)}><Scan className={iconSize} aria-hidden /></IconKey>
-            </Group>
+            </div>
             {isRunning ? (
                 <button type="button" className="key" onClick={props.onToggleLog} title="The messages between the diagram and the plant: the updates, the commands">
                     <ScrollText className={iconSize} aria-hidden /> Log

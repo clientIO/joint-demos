@@ -186,8 +186,15 @@ function scaled(width: number, style: CellStyle | undefined): number {
     return Math.round(width * scale * 2) / 2;
 }
 
+/*
+ * The defaults of a link of @joint/react theme its `line` and `wrapper`: a class whose stroke (in a CSS layer) wins
+ * over the `stroke` attribute, and an inline stroke width of the wrapper. A connection draws itself: no theme class,
+ * its own width.
+ */
+const NO_THEME_CLASS = { class: '' };
+
 // An invisible wide stroke that makes a thin link easy to grab.
-const wrapper = (width: number) => ({ connection: true, fill: 'none', stroke: 'transparent', strokeWidth: width, strokeLinejoin: 'round', strokeLinecap: 'round' });
+const wrapper = (width: number) => ({ ...NO_THEME_CLASS, connection: true, fill: 'none', stroke: 'transparent', style: { strokeWidth: width }, strokeLinejoin: 'round', strokeLinecap: 'round' });
 
 const path = (selector: string) => ({ tagName: 'path', selector });
 
@@ -216,7 +223,7 @@ export function connectionLookOf(data: ConnectionData): Pick<LinkRecord, 'markup
                         // Reaching under the element it connects to: no gap at a slanted or round side.
                         strokeLinecap: 'square',
                     },
-                    line: { connection: true, fill: 'none', stroke: style?.color || PIPE_COLOR, strokeWidth: line, strokeLinejoin: 'round', strokeLinecap: 'square' },
+                    line: { ...NO_THEME_CLASS, connection: true, fill: 'none', stroke: style?.color || PIPE_COLOR, strokeWidth: line, strokeLinejoin: 'round', strokeLinecap: 'square' },
                     // The dashes of the flowing liquid: shown and moving in run mode while it flows.
                     flow: { connection: true, fill: 'none', class: `scada-flow${flowing}`, stroke: '#ffffff', strokeWidth: scaled(PIPE_FLOW, style), strokeDasharray: '6 18', strokeLinecap: 'round', pointerEvents: 'none' },
                 },
@@ -237,7 +244,7 @@ export function connectionLookOf(data: ConnectionData): Pick<LinkRecord, 'markup
                 markup: [path('wrapper'), path('line')],
                 attrs: {
                     wrapper: wrapper(20),
-                    line: { connection: true, fill: 'none', stroke: style?.color || 'var(--shape-signal-line)', strokeWidth: 1.5, strokeDasharray: '4 3', pointerEvents: 'none' },
+                    line: { ...NO_THEME_CLASS, connection: true, fill: 'none', stroke: style?.color || 'var(--shape-signal-line)', strokeWidth: 1.5, strokeDasharray: '4 3', pointerEvents: 'none' },
                 },
             };
         case 'Arrow': {
@@ -255,6 +262,7 @@ export function connectionLookOf(data: ConnectionData): Pick<LinkRecord, 'markup
                 attrs: {
                     wrapper: wrapper(20),
                     line: {
+                        ...NO_THEME_CLASS,
                         connection: true,
                         fill: 'none',
                         stroke: color,

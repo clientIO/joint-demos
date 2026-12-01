@@ -116,3 +116,34 @@
         transition: none;
     }
 }
+
+/* The minimap: on the canvas, see-through, the visible area framed in the color of the selection. */
+.scada-minimap {
+    background: color-mix(in srgb, var(--color-paper) 92%, transparent);
+    backdrop-filter: blur(4px);
+    --jj-nav-background: transparent;
+    --jj-nav-viewport-border-color: var(--color-accent);
+    --jj-nav-viewport-border-width: 1.5px;
+    --jj-nav-viewport-fill-color: transparent;
+}
+
+/* Run mode with a screen: nothing pans nor zooms it - no scrollbars, nothing to grab, no zoom keys. */
+.scada-app[data-screen=shown] .scada-scroller {
+    overflow: hidden;
+    cursor: default;
+}
+
+.scada-app[data-screen=shown] .scada-zoom-keys {
+    display: none;
+}
+
+/* The screen with the settings open: moved by its edge or its name and size (the pointer goes through it otherwise). */
+.scada-app[data-screen=editable] .scada-screen-edge {
+    pointer-events: stroke;
+    cursor: move;
+}
+
+.scada-app[data-screen=editable] .scada-screen-label {
+    pointer-events: bounding-box;
+    cursor: move;
+}
