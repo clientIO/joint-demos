@@ -43,3 +43,15 @@ npm run dev
 ```
 
 The page joins the room given in the URL, as whoever the URL names: `?room=my-room&name=Alice&color=6366f1`. Without a room, it creates one and writes it to the URL. Open the same URL in a second window to collaborate.
+
+## Dependencies
+
+- [`@joint/core`](https://www.npmjs.com/package/@joint/core) (MPL-2.0)
+- [`@liveblocks/client`](https://www.npmjs.com/package/@liveblocks/client) (Apache-2.0), with a [Liveblocks](https://liveblocks.io) account (the free plan is enough)
+- Icons from [Lucide](https://lucide.dev) (ISC), copied into `src/diagram.js`
+
+## Related
+
+- [Liveblocks integration guide](https://docs.jointjs.com/learn/integration/liveblocks/)
+- [Liveblocks documentation](https://liveblocks.io/docs)
+- [Other JointJS demos](https://jointjs.com/demos)
