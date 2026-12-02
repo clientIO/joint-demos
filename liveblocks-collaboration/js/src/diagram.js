@@ -1,4 +1,4 @@
-import { dia, elementTools, linkTools, shapes, util } from '@joint/core';
+import { anchors, dia, elementTools, linkTools, shapes, util } from '@joint/core';
 
 export const COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#8b5cf6', '#f43f5e'];
 
@@ -148,6 +148,15 @@ export function createDiagram(el) {
         background: { color: '#f8fafc' },
         // Drag a link out of a port and drop it on a port of another tile.
         defaultLink: () => new Flow(),
+        // A flow leaves and enters a port on its outer side, away from the
+        // tile, and curves out of it in that direction.
+        defaultAnchor: (endView, endMagnet, ...args) => {
+            const port = endView.findAttribute('port', endMagnet);
+            const anchor = port ? anchors[endView.model.getPort(port).group] : anchors.center;
+            return anchor(endView, endMagnet, ...args);
+        },
+        defaultConnectionPoint: { name: 'anchor' },
+        defaultConnector: { name: 'curve' },
         magnetThreshold: 'onleave',
         linkPinning: false,
         snapLinks: { radius: 24 },
