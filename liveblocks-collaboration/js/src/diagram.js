@@ -19,15 +19,15 @@ export const INITIAL_TILES = {
 };
 
 export const INITIAL_FLOWS = {
-    f1: { source: { id: 'ingest', port: 'bottom' }, target: { id: 'transform', port: 'top' } },
-    f2: { source: { id: 'transform', port: 'right' }, target: { id: 'store', port: 'left' } }
+    f1: { source: { id: 'ingest', port: 'bottom' }, target: { id: 'transform', port: 'top' }},
+    f2: { source: { id: 'transform', port: 'right' }, target: { id: 'store', port: 'left' }}
 };
 
 const TILE_SIZE = { width: 176, height: 64 };
 
 // A port on every side. Its circle is a magnet: a link is dragged out of it.
 const PORT = {
-    attrs: { circle: { r: 6, magnet: true, class: 'port' } },
+    attrs: { circle: { r: 6, magnet: true, class: 'port' }},
     label: { markup: [] }
 };
 
@@ -95,7 +95,7 @@ export class Flow extends shapes.standard.Link {
     }
 }
 
-export const cellNamespace = { ...shapes, example: { Tile, Flow } };
+export const cellNamespace = { ...shapes, example: { Tile, Flow }};
 
 export function createTile(id, { x, y, name, role, icon, color }) {
     const tile = new Tile({
@@ -164,7 +164,7 @@ export function createDiagram(el) {
             return Boolean(targetMagnet) && sourceView !== targetView;
         },
         highlighting: {
-            connecting: { name: 'addClass', options: { className: 'connecting' } }
+            connecting: { name: 'addClass', options: { className: 'connecting' }}
         },
         // A flow is added or removed, never changed: no vertices, and its ends stay put.
         interactive: {

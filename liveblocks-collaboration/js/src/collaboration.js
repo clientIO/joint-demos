@@ -66,10 +66,10 @@ export async function collaborate(paper, { publicApiKey, roomId, name, color }) 
             storedFlows.add(id);
             if (graph.getCell(id)) return;
             if (!(data.source.id in tileData) || !(data.target.id in tileData)) {
-            // Its tile was removed while the flow was being connected.
-            flows.delete(id);
-            return;
-        }
+                // Its tile was removed while the flow was being connected.
+                flows.delete(id);
+                return;
+            }
             graph.addCell(createFlow(id, data), { remote: true });
         });
         graph.getLinks().forEach((flow) => {
