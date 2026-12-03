@@ -15,8 +15,8 @@
     "dependencies": {
         "@fontsource-variable/overpass-mono": "^5.2.8",
         "@fontsource-variable/public-sans": "^5.2.8",
-        "@joint/plus": "4.3.4",
-        "@joint/react-plus": "4.3.4",
+        "@joint/plus": "4.3.5",
+        "@joint/react-plus": "4.3.5",
         "@liveblocks/client": "^3.25.0",
         "@liveblocks/react": "^3.25.0",
         "@radix-ui/react-dialog": "^1.1.17",
