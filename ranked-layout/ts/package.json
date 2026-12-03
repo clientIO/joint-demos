@@ -17,8 +17,8 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
-    "@joint/core": "4.3.4",
-    "@joint/layout-directed-graph": "4.3.0"
+    "@joint/core": "4.3.5",
+    "@joint/layout-directed-graph": "4.3.5"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

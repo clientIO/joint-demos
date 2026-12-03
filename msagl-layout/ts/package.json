@@ -21,8 +21,8 @@
     "./webpack.config.js"
   ],
   "dependencies": {
-    "@joint/core": "4.3.4",
-    "@joint/layout-msagl": "4.3.0"
+    "@joint/core": "4.3.5",
+    "@joint/layout-msagl": "4.3.5"
   },
   "devDependencies": {
     "copy-webpack-plugin": "9.0.1",
