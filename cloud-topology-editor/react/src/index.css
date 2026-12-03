@@ -1,0 +1,185 @@
+/* hallmark: v2.0.0 | scope: app | genre: modern-minimal | theme: cartographic-studio (custom) | signature: live-nested-vpc-and-smart-routing */
+/* critique: architectural daylight drafting paper (#F6F7F4) with deep teal accent (#0F6E6E), zero violet, explicit transitions, reduced-motion safe */
+
+@import 'tailwindcss';
+
+:root {
+  /* Core surfaces */
+  --ct-canvas: #f6f7f4;
+  --ct-grid: #d4dad1;
+  --ct-surface: #ffffff;
+  --ct-surface-subtle: #f1f3ee;
+  --ct-surface-hover: #e7ebe3;
+  --ct-border: #d9dfd6;
+  --ct-border-strong: #bcc5b8;
+
+  /* Ink hierarchy */
+  --ct-ink: #14191f;
+  --ct-ink-secondary: #434e5a;
+  --ct-ink-muted: #64717e;
+
+  /* Primary technical accent (architectural teal — zero violet) */
+  --ct-accent: #0f6e6e;
+  --ct-accent-hover: #0b5757;
+  --ct-accent-soft: #e4f1f0;
+  --ct-accent-ink: #ffffff;
+
+  /* Zone semantic tokens */
+  --ct-zone-vpc-stroke: #1e3a5f;
+  --ct-zone-vpc-fill: rgba(30, 58, 95, 0.035);
+  --ct-zone-vpc-header: #e8eef5;
+
+  --ct-zone-public-stroke: #0f6e6e;
+  --ct-zone-public-fill: rgba(15, 110, 110, 0.045);
+  --ct-zone-public-header: #e3f1f0;
+
+  --ct-zone-compute-stroke: #b45309;
+  --ct-zone-compute-fill: rgba(180, 83, 9, 0.045);
+  --ct-zone-compute-header: #f7ece0;
+
+  --ct-zone-data-stroke: #2e6f40;
+  --ct-zone-data-fill: rgba(46, 111, 64, 0.045);
+  --ct-zone-data-header: #e5f1e8;
+
+  /* Status tokens */
+  --ct-status-healthy: #1f7a4c;
+  --ct-status-degraded: #b45309;
+  --ct-status-scaling: #0f6e6e;
+  --ct-danger: #b91c1c;
+  --ct-danger-soft: #fee2e2;
+
+  /* Link tokens */
+  --ct-link: #5b6977;
+  --ct-link-active: #0f6e6e;
+  --ct-link-label-bg: #ffffff;
+  --ct-link-label-border: #d1d8ce;
+
+  /* Typography */
+  --ct-font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --ct-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Elevation */
+  --ct-shadow-sm: 0 1px 2px rgba(20, 25, 31, 0.06);
+  --ct-shadow-md: 0 6px 18px rgba(20, 25, 31, 0.08);
+
+  /* Radii */
+  --ct-radius-sm: 6px;
+  --ct-radius-md: 10px;
+  --ct-radius-lg: 14px;
+}
+
+.dark {
+  --ct-canvas: #0e1318;
+  --ct-grid: #222d38;
+  --ct-surface: #151c24;
+  --ct-surface-subtle: #1b242e;
+  --ct-surface-hover: #232f3c;
+  --ct-border: #273442;
+  --ct-border-strong: #394b5e;
+
+  --ct-ink: #e8edf2;
+  --ct-ink-secondary: #b1becb;
+  --ct-ink-muted: #7f90a2;
+
+  --ct-accent: #2dd4bf;
+  --ct-accent-hover: #5eead4;
+  --ct-accent-soft: rgba(45, 212, 191, 0.14);
+  --ct-accent-ink: #08201e;
+
+  --ct-zone-vpc-stroke: #60a5fa;
+  --ct-zone-vpc-fill: rgba(96, 165, 250, 0.055);
+  --ct-zone-vpc-header: #182536;
+
+  --ct-zone-public-stroke: #2dd4bf;
+  --ct-zone-public-fill: rgba(45, 212, 191, 0.055);
+  --ct-zone-public-header: #13292b;
+
+  --ct-zone-compute-stroke: #f59e0b;
+  --ct-zone-compute-fill: rgba(245, 158, 11, 0.055);
+  --ct-zone-compute-header: #2a2114;
+
+  --ct-zone-data-stroke: #4ade80;
+  --ct-zone-data-fill: rgba(74, 222, 128, 0.055);
+  --ct-zone-data-header: #14281d;
+
+  --ct-status-healthy: #4ade80;
+  --ct-status-degraded: #f59e0b;
+  --ct-status-scaling: #2dd4bf;
+  --ct-danger: #f87171;
+  --ct-danger-soft: rgba(248, 113, 113, 0.15);
+
+  --ct-link: #8ca0b5;
+  --ct-link-active: #2dd4bf;
+  --ct-link-label-bg: #151c24;
+  --ct-link-label-border: #2c3b4a;
+
+  --ct-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --ct-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.42);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-x: clip;
+  overflow-y: hidden;
+  background-color: var(--ct-canvas);
+  color: var(--ct-ink);
+  font-family: var(--ct-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--ct-accent);
+  outline-offset: 2px;
+}
+
+/* JointJS paper host overrides */
+.ct-paper-host .joint-paper {
+  background-color: transparent !important;
+}
+
+.ct-paper-host .joint-paper svg {
+  overflow: visible;
+}
+
+.ct-paper-host .joint-port-body {
+  stroke: var(--ct-accent);
+  stroke-width: 2px;
+  transition: fill 120ms ease, stroke 120ms ease;
+}
+
+.ct-paper-host .joint-port-body:hover {
+  fill: var(--ct-accent) !important;
+  stroke: var(--ct-surface) !important;
+}
+
+/* Live traffic animation along links */
+@keyframes ct-traffic-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.ct-traffic-active .joint-link [joint-selector='line'] {
+  stroke-dasharray: 8 4;
+  animation: ct-traffic-flow 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-traffic-active .joint-link [joint-selector='line'] {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

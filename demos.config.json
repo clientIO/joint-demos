@@ -29,6 +29,9 @@
     "data-modeling": {
       "variant": "react"
     },
+    "cloud-topology-editor": {
+      "variant": "react"
+    },
     "mermaid-editor": {
       "variant": "react",
       "viewport": {
