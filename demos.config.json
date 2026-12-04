@@ -98,7 +98,12 @@
       "skipScreenshotComparison": true
     },
     "liveblocks-collaboration": {
-      "skipScreenshotComparison": true
+      "skipScreenshotComparison": true,
+      "extraVariants": [
+        {
+          "variant": "react"
+        }
+      ]
     },
     "libavoid-standalone-link-routing": {
       "extraVariants": [

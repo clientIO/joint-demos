@@ -1,0 +1,54 @@
+html, body, #root { height: 100%; margin: 0; font-family: system-ui, sans-serif; }
+
+.collaborator { position: relative; height: 100%; overflow: hidden; }
+
+.collaborator .paper { position: absolute; inset: 0; }
+
+.collaborator .name {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    z-index: 1;
+    font-size: 14px;
+    font-weight: 500;
+    color: #0f172a;
+}
+
+.collaborator .message {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    color: #64748b;
+    font-size: 14px;
+    text-align: center;
+}
+
+.box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 1;
+    pointer-events: none;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #fff;
+    white-space: nowrap;
+}

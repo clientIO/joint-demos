@@ -7,3 +7,4 @@ The demo is the example of the [Liveblocks integration guide](https://docs.joint
 ## Available Versions
 
 - [JavaScript](./js/)
+- [React](./react/), with `@joint/react`: online at [demos.jointjs.com](https://demos.jointjs.com/liveblocks-collaboration-react/)
