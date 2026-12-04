@@ -29,9 +29,11 @@ set -euo pipefail
 #
 #   variant:    the sub-directory to build (default: the demo's default variant)
 #   script:     the npm script to run (default: build)
-#   name:       the _site folder (default: <demo>-<variant>; required when two
-#               variants would get the same name)
-#   buildFlags: as for the default variant
+#   name:       the _site folder, a single folder name (default: <demo>-<variant>,
+#               or <demo>-default without a variant; required when two variants
+#               would get the same name)
+#   buildFlags: the flags for the script (default: those of the build tool, not
+#               the demo's buildFlags)
 #
 # The variants of one demo are built one after another, so variants sharing a
 # directory never install or build in it at the same time.
@@ -163,7 +165,7 @@ for demo_dir in */; do
 
     # If a filter is provided, skip demos that match neither by their name nor
     # by the name of one of their extra variants
-    if [[ -n "$FILTER" && "$demo_name" != "$FILTER" ]] && ! extra_names "$demo_name" | grep -qxF -- "$FILTER"; then
+    if [[ -n "$FILTER" && "$demo_name" != "$FILTER" ]] && ! extra_names "$demo_name" | grep -xF -- "$FILTER" > /dev/null; then
         continue
     fi
 
@@ -177,8 +179,8 @@ for demo_dir in */; do
     # Check demos.config.json for variant override, else use default fallback
     config_variant="$(demo_config "$demo_name" variant)"
     if [[ -n "$config_variant" ]]; then
-        if [[ -d "$demo_dir/$config_variant" ]]; then
-            build_dir="$demo_dir/$config_variant"
+        if [[ -d "$demo_dir$config_variant" ]]; then
+            build_dir="$demo_dir$config_variant"
         else
             echo ":: WARNING: $demo_name variant '$config_variant' not found, falling back to default"
             config_variant=""
@@ -187,10 +189,10 @@ for demo_dir in */; do
 
     if [[ -z "$config_variant" ]]; then
         # Default fallback: ts/ → js/, else skip
-        if [[ -d "$demo_dir/ts" ]]; then
-            build_dir="$demo_dir/ts"
-        elif [[ -d "$demo_dir/js" ]]; then
-            build_dir="$demo_dir/js"
+        if [[ -d "${demo_dir}ts" ]]; then
+            build_dir="${demo_dir}ts"
+        elif [[ -d "${demo_dir}js" ]]; then
+            build_dir="${demo_dir}js"
         else
             echo ":: Skipping $demo_name (no ts/ or js/ subdirectory — add a variant to demos.config.json)"
             SKIPPED+=("$demo_name")
@@ -241,6 +243,12 @@ if [[ -n "$duplicates" ]]; then
     exit 2
 fi
 while IFS="$SEP" read -r _ name build_dir _ _; do
+    # A name is one folder in _site: a slash would also break its log path,
+    # and the variant would be dropped without failing the run.
+    if [[ ! "$name" =~ ^[A-Za-z0-9._-]+$ || "$name" == . || "$name" == .. || "$name" == index.html ]]; then
+        echo "build-demos.sh: '$name' is not a valid variant name (use letters, digits, '.', '_' and '-')" >&2
+        exit 2
+    fi
     if [[ -d "$name" && "$build_dir" != "$name/"* ]]; then
         echo "build-demos.sh: the variant built from $build_dir would replace the demo $name (set a different name in demos.config.json)" >&2
         exit 2
@@ -268,7 +276,9 @@ build_demo() {
     {
         echo ":: Building $demo_name from $build_dir (npm run $build_script -- $build_flags)"
         if (
-            cd "$build_dir"
+            # `set -e` does not apply in an `if` condition: without the exit,
+            # a failed `cd` would run the commands below in the repository root.
+            cd "$build_dir" || exit 1
             if [[ "$install" == true ]]; then
                 npm install --ignore-scripts=false
             fi

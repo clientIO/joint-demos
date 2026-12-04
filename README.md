@@ -122,34 +122,10 @@ The following scripts are then available from the repository root:
 ### Building demos (`build`)
 
 `npm run build` builds one variant of every demo into `_site/<demo>/`: the `ts/` sub-directory, else `js/`. Pass a
-name to build a single demo, e.g. `npm run build -- kanban`. Per-demo options live in `demos.config.json`:
-
-| Option | Description |
-|---|---|
-| `variant` | The sub-directory to build instead of `ts/` or `js/` (e.g. `react`) |
-| `script` | The npm script to run (default: `build`) |
-| `buildFlags` | Flags passed to the script (default: `--base=./ --mode=production` for Vite, else `--mode=production`) |
-| `skip` | `true` to leave the demo out |
-| `extraVariants` | More versions of the demo to build, each into its own `_site/` folder (see below) |
-
-Each extra variant takes `variant`, `script` and `buildFlags` as above (`variant` defaults to the demo's default
-variant), and `name`, the `_site/` folder (default: `<demo>-<variant>`). For example, the Libavoid demo builds its
-three JavaScript versions from the same `js/` sub-directory with different npm scripts, and its React version:
-
-```json
-"libavoid-standalone-link-routing": {
-  "extraVariants": [
-    { "variant": "js", "script": "build-web-worker", "name": "libavoid-standalone-link-routing-web-worker" },
-    { "variant": "js", "script": "build-web-worker-perf", "name": "libavoid-standalone-link-routing-web-worker-perf" },
-    { "variant": "react" }
-  ]
-}
-```
-
-This builds `_site/libavoid-standalone-link-routing/` (the default `build` script of `js/`),
-`_site/libavoid-standalone-link-routing-web-worker/`, `_site/libavoid-standalone-link-routing-web-worker-perf/`
-and `_site/libavoid-standalone-link-routing-react/`. `npm run build -- libavoid-standalone-link-routing` builds all
-four, and `npm run build -- libavoid-standalone-link-routing-react` only the React one.
+name to build a single demo, e.g. `npm run build -- kanban`. Per-demo options live in `demos.config.json`: which
+variant and npm script to build, build flags, and `extraVariants`, more versions of a demo deployed next to the default
+one (e.g. the Web Worker and React versions of the Libavoid demo). See
+[`build-demos.md`](.github/docs/build-demos.md) and [`demos-config.md`](.github/docs/demos-config.md).
 
 ### Visual regression testing (`screenshot:compare`)
 
