@@ -133,6 +133,7 @@ fi
 extra_names() {
     while IFS="$SEP" read -r demo variant _ name _; do
         [[ "$demo" == "$1" ]] || continue
+        variant="${variant%/}"
         echo "${name:-$demo-${variant:-default}}"
     done < "$EXTRAS_DUMP"
 }
@@ -178,6 +179,9 @@ for demo_dir in */; do
 
     # Check demos.config.json for variant override, else use default fallback
     config_variant="$(demo_config "$demo_name" variant)"
+    # Without a trailing slash, so that variants sharing a directory get the
+    # same build_dir and it is installed once.
+    config_variant="${config_variant%/}"
     if [[ -n "$config_variant" ]]; then
         if [[ -d "$demo_dir$config_variant" ]]; then
             build_dir="$demo_dir$config_variant"
@@ -214,6 +218,7 @@ for demo_dir in */; do
     default_dir="$build_dir"
     while IFS="$SEP" read -r extra_demo variant script name flags; do
         [[ "$extra_demo" == "$demo_name" ]] || continue
+        variant="${variant%/}"
         name="${name:-$demo_name-${variant:-default}}"
         [[ -z "$FILTER" || "$FILTER" == "$demo_name" || "$FILTER" == "$name" ]] || continue
 
