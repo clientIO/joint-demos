@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Usage: build-demos.sh [--force] [--jobs N] [demo-name]
-# When demo-name is provided, only that demo is built.
+# Usage: build-demos.sh [--force] [--jobs N] [name]
+# When name is a demo, that demo is built together with its extra variants.
+# When name is the output name of an extra variant, only that variant is built.
 # When omitted, all demos are built.
 # --force:  keep building after a demo fails (default: stop starting new ones)
 # --jobs N: how many demos to build at once (default: the machine's cores, max 4)
@@ -14,6 +15,28 @@ set -euo pipefail
 #
 # Each demo's output is captured to its own log and printed when it finishes,
 # so the logs stay readable instead of interleaving.
+#
+# Extra variants (`extraVariants` in demos.config.json) build more versions of
+# a demo, each into its own _site folder next to the default one:
+#
+#   "my-demo": {
+#     "extraVariants": [
+#       { "variant": "react" },                          // _site/my-demo-react
+#       { "variant": "js", "script": "build-worker",     // _site/my-demo-worker
+#         "name": "my-demo-worker" }
+#     ]
+#   }
+#
+#   variant:    the sub-directory to build (default: the demo's default variant)
+#   script:     the npm script to run (default: build)
+#   name:       the _site folder, a single folder name (default: <demo>-<variant>,
+#               or <demo>-default without a variant; required when two variants
+#               would get the same name)
+#   buildFlags: the flags for the script (default: those of the build tool, not
+#               the demo's buildFlags)
+#
+# The variants of one demo are built one after another, so variants sharing a
+# directory never install or build in it at the same time.
 
 FORCE=false
 FILTER=""
@@ -57,6 +80,7 @@ WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 PLAN="$WORK_DIR/plan"
 CONFIG_DUMP="$WORK_DIR/config"
+EXTRAS_DUMP="$WORK_DIR/extras"
 ABORT="$WORK_DIR/abort"
 mkdir -p "$WORK_DIR/logs" "$WORK_DIR/status"
 : > "$PLAN"
@@ -85,11 +109,52 @@ demo_config() {
     awk -F'\t' -v demo="$1" -v field="$2" '$1 == demo && $2 == field { print $3; exit }' "$CONFIG_DUMP"
 }
 
+# The plan and the extras are separated by the unit separator, not a tab: tab
+# is whitespace to `read`, so an empty field between two tabs would vanish and
+# shift the fields after it.
+SEP=$'\x1f'
+
+# Extra variants, one `demo variant script name buildFlags` line each, in the
+# order of the config. Empty fields fall back to the defaults when planned.
+: > "$EXTRAS_DUMP"
+if [[ -f "$CONFIG_FILE" ]]; then
+    node -e "
+        const cfg = require('./$CONFIG_FILE');
+        for (const [demo, fields] of Object.entries(cfg.demos ?? {})) {
+            for (const extra of fields?.extraVariants ?? []) {
+                const { variant = '', script = '', name = '', buildFlags = '' } = extra;
+                process.stdout.write([demo, variant, script, name, buildFlags].join('\x1f') + '\n');
+            }
+        }
+    " > "$EXTRAS_DUMP"
+fi
+
+# The output names of a demo's extra variants, for the name filter.
+extra_names() {
+    while IFS="$SEP" read -r demo variant _ name _; do
+        [[ "$demo" == "$1" ]] || continue
+        variant="${variant%/}"
+        echo "${name:-$demo-${variant:-default}}"
+    done < "$EXTRAS_DUMP"
+}
+
+# Build flags for a directory: the configured ones, else by its build tool.
+default_build_flags() {
+    if grep -q 'vite build' "$1/package.json" 2>/dev/null; then
+        echo "--base=./ --mode=production"
+    else
+        echo "--mode=production"
+    fi
+}
+
 # ---------------------------------------------------------------------------
 # Plan: resolve every demo's variant and flags before building anything
 # ---------------------------------------------------------------------------
 
 SKIPPED=()
+# Every demo is a group: the default variant and its extra variants are built
+# by the same shard, in this order.
+group=0
 
 for demo_dir in */; do
     demo_name="${demo_dir%/}"
@@ -99,8 +164,9 @@ for demo_dir in */; do
         .* | _site | node_modules) continue ;;
     esac
 
-    # If a filter is provided, skip non-matching demos
-    if [[ -n "$FILTER" && "$demo_name" != "$FILTER" ]]; then
+    # If a filter is provided, skip demos that match neither by their name nor
+    # by the name of one of their extra variants
+    if [[ -n "$FILTER" && "$demo_name" != "$FILTER" ]] && ! extra_names "$demo_name" | grep -xF -- "$FILTER" > /dev/null; then
         continue
     fi
 
@@ -113,9 +179,12 @@ for demo_dir in */; do
 
     # Check demos.config.json for variant override, else use default fallback
     config_variant="$(demo_config "$demo_name" variant)"
+    # Without a trailing slash, so that variants sharing a directory get the
+    # same build_dir and it is installed once.
+    config_variant="${config_variant%/}"
     if [[ -n "$config_variant" ]]; then
-        if [[ -d "$demo_dir/$config_variant" ]]; then
-            build_dir="$demo_dir/$config_variant"
+        if [[ -d "$demo_dir$config_variant" ]]; then
+            build_dir="$demo_dir$config_variant"
         else
             echo ":: WARNING: $demo_name variant '$config_variant' not found, falling back to default"
             config_variant=""
@@ -124,10 +193,10 @@ for demo_dir in */; do
 
     if [[ -z "$config_variant" ]]; then
         # Default fallback: ts/ → js/, else skip
-        if [[ -d "$demo_dir/ts" ]]; then
-            build_dir="$demo_dir/ts"
-        elif [[ -d "$demo_dir/js" ]]; then
-            build_dir="$demo_dir/js"
+        if [[ -d "${demo_dir}ts" ]]; then
+            build_dir="${demo_dir}ts"
+        elif [[ -d "${demo_dir}js" ]]; then
+            build_dir="${demo_dir}js"
         else
             echo ":: Skipping $demo_name (no ts/ or js/ subdirectory — add a variant to demos.config.json)"
             SKIPPED+=("$demo_name")
@@ -136,24 +205,67 @@ for demo_dir in */; do
     fi
 
     # Check for build flags override in config
-    config_build_flags="$(demo_config "$demo_name" buildFlags)"
-    if [[ -n "$config_build_flags" ]]; then
-        build_flags="$config_build_flags"
-    elif grep -q 'vite build' "$build_dir/package.json" 2>/dev/null; then
-        build_flags="--base=./ --mode=production"
-    else
-        build_flags="--mode=production"
+    build_flags="$(demo_config "$demo_name" buildFlags)"
+    [[ -n "$build_flags" ]] || build_flags="$(default_build_flags "$build_dir")"
+    build_script="$(demo_config "$demo_name" script)"
+    build_script="${build_script:-build}"
+
+    # A filter naming an extra variant builds only that variant
+    if [[ -z "$FILTER" || "$FILTER" == "$demo_name" ]]; then
+        printf '%s\n' "$group$SEP$demo_name$SEP$build_dir$SEP$build_script$SEP$build_flags" >> "$PLAN"
     fi
 
-    printf '%s\t%s\t%s\n' "$demo_name" "$build_dir" "$build_flags" >> "$PLAN"
+    default_dir="$build_dir"
+    while IFS="$SEP" read -r extra_demo variant script name flags; do
+        [[ "$extra_demo" == "$demo_name" ]] || continue
+        variant="${variant%/}"
+        name="${name:-$demo_name-${variant:-default}}"
+        [[ -z "$FILTER" || "$FILTER" == "$demo_name" || "$FILTER" == "$name" ]] || continue
+
+        if [[ -n "$variant" ]]; then
+            if [[ ! -d "$demo_dir$variant" ]]; then
+                echo ":: Skipping $name (variant '$variant' of $demo_name not found)"
+                SKIPPED+=("$name")
+                continue
+            fi
+            extra_dir="$demo_dir$variant"
+        else
+            extra_dir="$default_dir"
+        fi
+        [[ -n "$flags" ]] || flags="$(default_build_flags "$extra_dir")"
+
+        printf '%s\n' "$group$SEP$name$SEP$extra_dir$SEP${script:-build}$SEP$flags" >> "$PLAN"
+    done < "$EXTRAS_DUMP"
+
+    group=$(( group + 1 ))
 done
+
+# Output names must be unique, and an extra variant must not take the folder
+# of another demo.
+duplicates="$(cut -d "$SEP" -f 2 "$PLAN" | sort | uniq -d)"
+if [[ -n "$duplicates" ]]; then
+    echo "build-demos.sh: more than one variant builds into: $duplicates (set a different name in demos.config.json)" >&2
+    exit 2
+fi
+while IFS="$SEP" read -r _ name build_dir _ _; do
+    # A name is one folder in _site: a slash would also break its log path,
+    # and the variant would be dropped without failing the run.
+    if [[ ! "$name" =~ ^[A-Za-z0-9._-]+$ || "$name" == . || "$name" == .. || "$name" == index.html ]]; then
+        echo "build-demos.sh: '$name' is not a valid variant name (use letters, digits, '.', '_' and '-')" >&2
+        exit 2
+    fi
+    if [[ -d "$name" && "$build_dir" != "$name/"* ]]; then
+        echo "build-demos.sh: the variant built from $build_dir would replace the demo $name (set a different name in demos.config.json)" >&2
+        exit 2
+    fi
+done < "$PLAN"
 
 PLANNED=$(wc -l < "$PLAN" | tr -d ' ')
 
 rm -rf "$SITE_DIR"
 mkdir -p "$SITE_DIR"
 
-echo ":: Building $PLANNED demos, $JOBS at a time"
+echo ":: Building $PLANNED demos and variants, $JOBS demos at a time"
 echo ""
 
 # ---------------------------------------------------------------------------
@@ -163,15 +275,22 @@ echo ""
 # One demo, start to finish. Never exits non-zero: the outcome is a file, so
 # that a failure cannot take its shard down with it.
 build_demo() {
-    local demo_name="$1" build_dir="$2" build_flags="$3"
+    local demo_name="$1" build_dir="$2" build_script="$3" build_flags="$4" install="$5"
     local log="$WORK_DIR/logs/$demo_name" status="$WORK_DIR/status/$demo_name"
 
     {
-        echo ":: Building $demo_name from $build_dir ($build_flags)"
+        echo ":: Building $demo_name from $build_dir (npm run $build_script -- $build_flags)"
         if (
-            cd "$build_dir"
-            npm install --ignore-scripts=false
-            npm run build -- $build_flags
+            # `set -e` does not apply in an `if` condition: without the exit,
+            # a failed `cd` would run the commands below in the repository root.
+            cd "$build_dir" || exit 1
+            if [[ "$install" == true ]]; then
+                npm install --ignore-scripts=false
+            fi
+            # Removed first: another variant may have built into it, and not
+            # every bundler empties it.
+            rm -rf dist
+            npm run "$build_script" -- $build_flags
         ); then
             if [[ -d "$build_dir/dist" ]]; then
                 # Created rather than left to `cp`: whether `cp -r src/. dest/`
@@ -201,14 +320,19 @@ build_demo() {
 
 # Demos are dealt round-robin across the shards, and each shard works through
 # its own list. Static sharding rather than a work queue because it needs
-# nothing but `wait`: no `wait -n` (bash 4.3+), no GNU xargs.
+# nothing but `wait`: no `wait -n` (bash 4.3+), no GNU xargs. A demo's variants
+# share its group, so they land in one shard, one after another, and a
+# directory is installed once for the variants that build from it.
 for (( shard = 0; shard < JOBS; shard++ )); do
     (
-        line=0
-        while IFS=$'\t' read -r demo_name build_dir build_flags; do
-            if (( line++ % JOBS != shard )); then continue; fi
+        installed=""
+        while IFS="$SEP" read -r group demo_name build_dir build_script build_flags; do
+            if (( group % JOBS != shard )); then continue; fi
             [[ -e "$ABORT" ]] && break
-            build_demo "$demo_name" "$build_dir" "$build_flags"
+            install=true
+            [[ "$build_dir" == "$installed" ]] && install=false
+            build_demo "$demo_name" "$build_dir" "$build_script" "$build_flags" "$install"
+            installed="$build_dir"
         done < "$PLAN"
     ) &
 done
@@ -222,7 +346,7 @@ BUILT=()
 FAILED=()
 NOT_RUN=()
 
-while IFS=$'\t' read -r demo_name _ _; do
+while IFS="$SEP" read -r _ demo_name _ _ _; do
     log="$WORK_DIR/logs/$demo_name"
     [[ -f "$log" ]] && cat "$log"
     case "$(cat "$WORK_DIR/status/$demo_name" 2>/dev/null || echo)" in

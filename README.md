@@ -119,6 +119,14 @@ The following scripts are then available from the repository root:
 > npx playwright install chromium
 > ```
 
+### Building demos (`build`)
+
+`npm run build` builds one variant of every demo into `_site/<demo>/`: the `ts/` sub-directory, else `js/`. Pass a
+name to build a single demo, e.g. `npm run build -- kanban`. Per-demo options live in `demos.config.json`: which
+variant and npm script to build, build flags, and `extraVariants`, more versions of a demo deployed next to the default
+one (e.g. the Web Worker and React versions of the Libavoid demo). See
+[`build-demos.md`](.github/docs/build-demos.md) and [`demos-config.md`](.github/docs/demos-config.md).
+
 ### Visual regression testing (`screenshot:compare`)
 
 `node .github/scripts/compare-screenshots.mjs [demo-name] [options]` re-renders every demo and diffs the result against its test baseline in `.tests/screenshots/<demo-name>.png`, using [pixelmatch](https://github.com/mapbox/pixelmatch) to flag any demo where more than 1% of pixels differ (configurable). Baselines are kept separate from each demo's own `screenshot.png` (at the demo's root), since that file is sometimes hand-curated for presentation (README/site thumbnails) rather than a reliable rendering snapshot.
