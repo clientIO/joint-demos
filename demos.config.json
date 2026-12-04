@@ -99,6 +99,23 @@
     },
     "liveblocks-collaboration": {
       "skipScreenshotComparison": true
+    },
+    "libavoid-standalone-link-routing": {
+      "extraVariants": [
+        {
+          "variant": "js",
+          "script": "build-web-worker",
+          "name": "libavoid-standalone-link-routing-web-worker"
+        },
+        {
+          "variant": "js",
+          "script": "build-web-worker-perf",
+          "name": "libavoid-standalone-link-routing-web-worker-perf"
+        },
+        {
+          "variant": "react"
+        }
+      ]
     }
   }
 }
