@@ -11,10 +11,10 @@
         "test": "npm run typecheck"
     },
     "dependencies": {
-        "@joint/format-bpmn-export": "4.3.4",
-        "@joint/format-bpmn-import": "4.3.4",
-        "@joint/plus": "4.3.4",
-        "@joint/react-plus": "4.3.4",
+        "@joint/format-bpmn-export": "4.3.5",
+        "@joint/format-bpmn-import": "4.3.5",
+        "@joint/plus": "4.3.5",
+        "@joint/react-plus": "4.3.5",
         "@radix-ui/react-dialog": "^1.1.23",
         "@radix-ui/react-dropdown-menu": "^2.1.24",
         "@radix-ui/react-select": "^2.3.7",

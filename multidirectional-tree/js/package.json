@@ -11,7 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@joint/plus": "4.3.4"
+    "@joint/plus": "4.3.5"
   },
   "devDependencies": {
     "vite": "^7.3.1"
