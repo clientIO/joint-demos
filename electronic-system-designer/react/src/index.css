@@ -763,10 +763,9 @@ main > [class] {
 
 /* ---------------------------------------------------------------------------
    Stencil drag ghost (`.jj-stencil-paper` is react-plus's documented styling
-   hook for the flying drag paper). Companion to `revealDragGhost` in
-   palette.tsx: the drag paper is measured before React portals the SVG symbol
-   into it, so its box can end up near-zero — let the ghost paint outside it
-   instead of being clipped away.
+   hook for the flying drag paper). The drag paper is measured before React
+   portals the SVG symbol into it, so its box can end up near-zero — let the
+   ghost paint outside it instead of being clipped away.
 --------------------------------------------------------------------------- */
 .jj-stencil-paper,
 .jj-stencil-paper svg {

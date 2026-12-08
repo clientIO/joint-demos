@@ -17,9 +17,9 @@
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.2.8",
-    "@joint/plus": "4.3.4",
-    "@joint/react-plus": "4.3.4",
-    "@joint/router-avoid": "4.3.2",
+    "@joint/plus": "4.3.5",
+    "@joint/react-plus": "4.3.5",
+    "@joint/router-avoid": "4.3.5",
     "@radix-ui/react-dialog": "^1.1.17",
     "@radix-ui/react-tooltip": "^1.2.10",
     "clsx": "^2.1.1",

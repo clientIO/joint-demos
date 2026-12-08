@@ -5,15 +5,13 @@
 // the store keeps them, so a controlled sync never undoes them.
 //
 // See also vite.config.ts: a build-time workaround keeps route ends on their
-// ports (https://github.com/clientIO/joint/issues/3595).
+// ports (https://github.com/clientIO/joint/issues/3595, until
+// https://github.com/clientIO/joint/pull/3644 is released).
 
 import { useGraph } from '@joint/react-plus';
 import { initAvoidRouter, type InitAvoidOptions, type RouterService } from '@joint/router-avoid';
 import type { dia } from '@joint/plus';
 import { useEffect, useState } from 'react';
-// `libavoid-js-dist` is a vite.config alias for the package's dist folder:
-// `libavoid-js` does not export its wasm asset.
-import libavoidWasmUrl from 'libavoid-js-dist/libavoid.wasm?url';
 
 /** Which cells libavoid routes around (obstacles) and routes (links). */
 export type AvoidTracking = Pick<InitAvoidOptions, 'trackElement' | 'trackLink'>;
@@ -49,7 +47,6 @@ export function useAvoidRouting(tracking: AvoidTracking): boolean {
         let isStarting = false;
         initAvoidRouter(graph, {
             ...tracking,
-            libavoidFilePath: libavoidWasmUrl,
             worker: true,
             // Wider than the 14 px pin stubs, so a route's first bend clears the stub.
             shapeBufferDistance: 24,

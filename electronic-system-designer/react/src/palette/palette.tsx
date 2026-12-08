@@ -26,26 +26,6 @@ import { PartSymbol } from '@/symbols/part-symbol';
 import { SUBSYSTEM_TEMPLATES, type SubsystemTemplate } from '@/views/subsystem-templates';
 import type { Cell } from '@/views/cell-data';
 
-/**
- * WORKAROUND — react-plus `StencilView.startDragging` inlines the upstream
- * `ui.Stencil#startDragging`/`preparePaperForDragging` pair (to defer sizing
- * until the React portal has rendered) but drops the upstream `showPopover()`
- * promotion. The drag paper still carries `popover="manual"`, and the browser
- * keeps a never-shown popover at `display: none` — so the drag ghost renders
- * fully yet stays invisible. Re-promote it ourselves once the drag starts
- * (and on every drag move, in case anything closes it mid-flight).
- */
-function revealDragGhost(): void {
-    const layer = document.querySelector('body > .jj-stencil-paper');
-    if (layer instanceof HTMLElement && layer.isConnected && !layer.matches(':popover-open')) {
-        try {
-            layer.showPopover();
-        } catch {
-            // Popover API unavailable or the layer is mid-teardown — nothing to do.
-        }
-    }
-}
-
 /** The element record a palette row hands to the stencil drag. The drop
  * clones it (fresh cell id) but keeps `data` verbatim — the write-back mints
  * the real domain object from that payload. */
@@ -385,8 +365,6 @@ export function DesignerPalette({ view }: { readonly view: ViewId }) {
     // paper from context). Hidden on phones — dragging needs the room.
         <Stencil
             className="absolute bottom-3 left-3 top-3 z-10 hidden w-56 md:block"
-            onCellDragStart={revealDragGhost}
-            onCellDrag={revealDragGhost}
         >
             <div className="chamfer-panel chamfer-frame [--frame-chamfer:var(--chamfer-panel)] flex h-full select-none flex-col bg-card shadow-(--panel-shadow)">
                 <header className="px-3 pb-2 pt-3">

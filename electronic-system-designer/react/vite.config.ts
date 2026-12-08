@@ -1,5 +1,3 @@
-import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
@@ -7,20 +5,13 @@ import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import { visualizer } from 'rollup-plugin-visualizer';
 
-// libavoid-js (a dependency of @joint/router-avoid) does not export its wasm
-// binary, and package managers may hoist it, so resolve the file from the
-// package entry instead of a hard-coded node_modules path. Kept a separate
-// served file (LGPL-2.1).
-const LIBAVOID_DIST = dirname(createRequire(import.meta.url).resolve('libavoid-js'));
-
 /**
- * WORKAROUND: remove this plugin (and its two uses below) once a fix for
- * https://github.com/clientIO/joint/issues/3595 (both options, see
- * https://github.com/clientIO/joint/issues/3595#issuecomment-6914961577)
- * is merged and released, and
- * pass the options to `initAvoidRouter` in `src/canvas/use-avoid-routing.ts`
- * instead. Until then the plugin warns at build time if the package source
- * changes and the switch no longer applies.
+ * WORKAROUND: remove this plugin (and its two uses below) once
+ * https://github.com/clientIO/joint/pull/3644 (options for
+ * https://github.com/clientIO/joint/issues/3595) is released, and pass the
+ * options to `initAvoidRouter` in `src/canvas/use-avoid-routing.ts` instead.
+ * Until then the plugin warns at build time if the package source changes
+ * and the switch no longer applies.
  *
  * The router always turns both on, with no option to turn them off:
  * - `nudgeOrthogonalSegmentsConnectedToShapes` nudges the end segments of
@@ -40,13 +31,13 @@ function keepRouteEndsOnPorts(): Plugin {
             if (!id.includes('@joint/router-avoid') || !/(Worker|MainThreadProvider)\.mjs$/.test(id.split('?')[0] ?? '')) return null;
             let patched = code;
             for (const option of ROUTER_OPTIONS_OFF) {
-                const on = `setRoutingOption(Avoid.${option}, true)`;
+                const on = `setRoutingOption(RoutingOption.${option}, true)`;
                 if (!patched.includes(on)) {
                     // The package changed: check whether the option is exposed now.
                     this.warn(`router-avoid workaround for ${option} did not apply to ${id}`);
                     continue;
                 }
-                patched = patched.replace(on, `setRoutingOption(Avoid.${option}, false)`);
+                patched = patched.replace(on, `setRoutingOption(RoutingOption.${option}, false)`);
             }
             return { code: patched, map: null };
         },
@@ -73,7 +64,6 @@ export default defineConfig({
     // `@/` → `src/`.
         alias: {
             '@': fileURLToPath(new URL('./src', import.meta.url)),
-            'libavoid-js-dist': LIBAVOID_DIST,
         },
         // `@joint/react` declares its own React; without deduping Vite loads a second
         // copy and every hook throws "Invalid hook call". Force one copy.
@@ -88,8 +78,9 @@ export default defineConfig({
             '@joint/react',
             '@joint/react/internal',
         ],
-        // The avoid router spawns its Worker via `new URL('./Worker.mjs',
-        // import.meta.url)`; pre-bundling moves the module and breaks that path.
-        exclude: ['@joint/router-avoid'],
+        // The avoid router spawns its Worker, and libavoid-js loads its wasm,
+        // via `new URL(..., import.meta.url)`; pre-bundling moves the modules
+        // and breaks those paths.
+        exclude: ['@joint/router-avoid', 'libavoid-js'],
     },
 });

@@ -28,7 +28,7 @@ import {
     type CellId,
     type SelectionWrapperOptions,
 } from '@joint/react-plus';
-import type { dia } from '@joint/plus';
+import type { dia, g } from '@joint/plus';
 import { X } from 'lucide-react';
 import { endCoalescing, useDesignerStore } from '@/state/designer-store';
 import { useAnnouncer } from '@/components/ui/announcer-context';
@@ -106,17 +106,13 @@ type Scroller = NonNullable<
 /**
  * Zooms `rect` (paper coordinates) into the canvas area left free by the
  * floating panels. `zoomToRect` centres on the whole viewport and only uses
- * the padding for the scale, so the centre is shifted by half the padding
- * difference afterwards, or the parts end up under the palette or inspector.
+ * the padding for the scale, so `positionRect` then centres the rect inside
+ * the padded area, or the parts end up under the palette or inspector.
  */
-function frameRect(paperScroller: Scroller, rect: dia.BBox): void {
+function frameRect(paperScroller: Scroller, rect: g.Rect): void {
     const { padding, maxScale } = fitPadding();
     paperScroller.zoomToRect(rect, { padding, maxScale });
-    const scale = paperScroller.zoom();
-    paperScroller.center(
-        rect.x + rect.width / 2 + (padding.right - padding.left) / 2 / scale,
-        rect.y + rect.height / 2 + (padding.bottom - padding.top) / 2 / scale,
-    );
+    paperScroller.positionRect(rect, 'center', { padding });
 }
 
 // Fit the sheet into view once, on mount (both sheets stay mounted). A
@@ -357,13 +353,22 @@ function ConnectionToast() {
     );
 }
 
-/** Keyboard + assistive-tech plumbing for the scroll container and symbols
- * (focus selects, keyboard focus pans off-screen symbols into view, ESC hops
- * back to the toolbar). Same contract as the Data Modeling demo. */
-function useCanvasAccessibility(
-    rootRef: RefObject<HTMLDivElement | null>,
-    label: string,
-) {
+/** True when the whole of `rect` (paper coordinates) is inside the visible
+ * area. Takes the model box (a symbol's body, a wire's route points), so a
+ * symbol whose body is in view counts as visible even when a pin stub is cut
+ * off at the edge. Not
+ * `isElementVisible`: wires are focusable too, and it accepts elements only;
+ * nor `containsRect`, which is false for a zero-height rect (a straight
+ * horizontal wire). */
+function isRectVisible(paperScroller: Scroller, rect: g.Rect): boolean {
+    const visibleArea = paperScroller.getVisibleArea();
+    return visibleArea.containsPoint(rect.topLeft()) && visibleArea.containsPoint(rect.bottomRight());
+}
+
+/** Keyboard + assistive-tech plumbing for the symbols (focus selects,
+ * keyboard focus pans off-screen symbols into view, ESC hops back to the
+ * toolbar). Same contract as the Data Modeling demo. */
+function useCanvasAccessibility(rootRef: RefObject<HTMLDivElement | null>) {
     const { selectCells } = useSelectionCollection();
     const { paperScroller } = usePaperScroller();
     const { paper } = usePaper();
@@ -372,22 +377,11 @@ function useCanvasAccessibility(
         const root = rootRef.current;
         if (!root) return;
 
-        // Imperative on purpose: mvc `attributes` only apply when the view
-        // CREATES its own element (joint-core mvc/View `_ensureElement`), and the
-        // React PaperScroller passes its own `el` in — so the `options.attributes`
-        // escape hatch never reaches this element. Setting them here is the one
-        // way to name the scroll container.
-        const scroller = root.querySelector('.jj-paper-scroller');
-        if (scroller instanceof HTMLElement) {
-            scroller.tabIndex = 0;
-            scroller.setAttribute('role', 'application');
-            scroller.setAttribute(
-                'aria-label',
-                `${label} — scrollable; use arrow keys to pan`,
-            );
-        }
-
         let pointerInitiated = false;
+        // A pan runs as a CSS transform; the scroll position (and so
+        // `getVisibleArea()`) catches up only when it ends. Until then the
+        // next focused cell re-targets the pan instead of being checked.
+        let isPanning = false;
         const onPointerDownFlag = (): void => {
             pointerInitiated = true;
         };
@@ -411,38 +405,29 @@ function useCanvasAccessibility(
                 pointerInitiated = false;
                 return;
             }
-            const viewport =
-        scroller instanceof HTMLElement
-            ? scroller.getBoundingClientRect()
-            : null;
-            const box = view.getBoundingClientRect();
-            const offScreen =
-        !!viewport &&
-        (box.top < viewport.top ||
-          box.bottom > viewport.bottom ||
-          box.left < viewport.left ||
-          box.right > viewport.right);
-            if (offScreen && paperScroller && paper) {
-                const cell = paper.model.getCell(id);
-                if (cell && 'getBBox' in cell) {
-                    const bbox = cell.getBBox();
-                    // Reduced motion pans instantly. Not a 0ms transition: that never
-                    // fires `transitionend` and leaves the scroller stuck (see FitOnLoad).
-                    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-                        const center = bbox.center();
-                        paperScroller.center(center.x, center.y);
-                    } else {
-                        const scale = paper.scale().sx;
-                        paperScroller.transitionToRect(bbox, {
-                            maxScale: scale,
-                            minScale: scale,
-                            visibility: 0.7,
-                            duration: '250ms',
-                            timingFunction: 'ease-out',
-                        });
-                    }
-                }
+            if (!paperScroller || !paper) return;
+            const cell = paper.model.getCell(id);
+            if (!cell) return;
+            const bbox = cell.getBBox();
+            if (!isPanning && isRectVisible(paperScroller, bbox)) return;
+            // Reduced motion pans instantly. Not a 0ms transition: that never
+            // fires `transitionend` and leaves the scroller stuck (see FitOnLoad).
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                paperScroller.positionRect(bbox, 'center');
+                return;
             }
+            const scale = paperScroller.zoom();
+            isPanning = true;
+            paperScroller.transitionToRect(bbox, {
+                maxScale: scale,
+                minScale: scale,
+                visibility: 0.7,
+                duration: '250ms',
+                timingFunction: 'ease-out',
+                onTransitionEnd: () => {
+                    isPanning = false;
+                },
+            });
         };
         root.addEventListener('focusin', onFocusIn);
 
@@ -464,7 +449,7 @@ function useCanvasAccessibility(
             root.removeEventListener('focusin', onFocusIn);
             root.removeEventListener('keydown', onKeyDown);
         };
-    }, [rootRef, selectCells, paperScroller, paper, label]);
+    }, [rootRef, selectCells, paperScroller, paper]);
 
     // Pressing a MAGNET starts a wire instead of a plain element press, so the
     // owner wouldn't get selected. The React event map has click/dblclick for
@@ -509,7 +494,7 @@ const Sheet = memo(function Sheet({
     children,
 }: SheetProps) {
     const rootRef = useRef<HTMLDivElement>(null);
-    useCanvasAccessibility(rootRef, label);
+    useCanvasAccessibility(rootRef);
     const { collection, selectCells } = useSelectionCollection();
     const pointerHandlers = useSheetPointerHandlers();
     const isRouted = useAvoidRouting(routing);
@@ -527,7 +512,13 @@ const Sheet = memo(function Sheet({
                 className="canvas-wash pointer-events-none absolute inset-0"
             />
             {rail}
-            <PaperScroller className="relative size-full touch-none" virtualRendering>
+            <PaperScroller
+                className="relative size-full touch-none"
+                role="application"
+                tabIndex={0}
+                aria-label={`${label} — scrollable; use arrow keys to pan`}
+                virtualRendering
+            >
                 <Paper
                     className="size-full"
                     gridSize={4}
