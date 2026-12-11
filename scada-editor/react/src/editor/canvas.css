@@ -64,6 +64,15 @@
     pointer-events: none;
 }
 
+/* The selection in the accent color (the library's frame is a neutral gray, hard to see on the canvas), the region
+ * of Shift + drag too. */
+.scada-canvas {
+    --jj-selection-frame-color: var(--color-accent);
+    --jj-selection-frame-width: 2px;
+    --jj-selection-region-fill: var(--color-accent);
+    --jj-selection-region-border-color: var(--color-accent);
+}
+
 /* The frames of the selection: solid; a selected group's dashed (it draws nothing of its own). */
 .scada-canvas .jj-selection-frame {
     --jj-selection-frame-pattern: solid;

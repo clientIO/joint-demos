@@ -317,7 +317,10 @@ export function useEditorActions() {
         selectCells([id]);
     };
 
-    /** The selected group back into its members (in the group it was in), selected. One step of the history. */
+    /**
+     * The selected group back into its members (in the group it was in), nothing selected: still selected together,
+     * they would move together as the group did. One step of the history.
+     */
     const ungroup = () => {
         const [groupCell] = selected();
         if (collection.length !== 1 || !isGroupCell(groupCell)) {
@@ -331,7 +334,7 @@ export function useEditorActions() {
             }
             removeCells([groupCell.id]);
         }, { name: 'ungroup' });
-        selectCells(members.filter((member) => member.isElement()).map((member) => member.id));
+        selectCells([]);
     };
 
     /**

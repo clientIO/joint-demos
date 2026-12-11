@@ -12,6 +12,9 @@ import {
     type Computed,
     type InteractionsOptions,
     type SelectionFilter,
+    type SelectionRegionCallback,
+    type SelectionRegionParams,
+    type StartSelectionRegionOptions,
     type StencilApi,
 } from '@joint/react-plus';
 import { AppShortcuts } from './editor/app-shortcuts';
@@ -46,8 +49,16 @@ const isRegionSelectable: SelectionFilter = ({ model }) => {
     const data: unknown = model.get('data');
     return !model.isEmbedded() && !(isShapeData(data) && (data.kind === 'Screen' || data.locked === true));
 };
+const REGION: StartSelectionRegionOptions = { selectLinks: true, filter: isRegionSelectable };
+/**
+ * Shift + drag selects a region from the blank canvas only: Shift on a shape is a click adding it to the selection
+ * (see `EditInteractions`), as in the JS version. `null` - no region for the press (the diagram's handlers check for
+ * it; the type of the callback doesn't say so).
+ */
+const regionOf = ({ event, paper }: SelectionRegionParams): StartSelectionRegionOptions | null =>
+    paper.findView(event.target) ? null : REGION;
 /** Editing: the keyboard is the editor's own (it knows the groups and the IDs, see `KeyboardShortcuts`). */
-const EDIT_INTERACTIONS: InteractionsOptions = { keyboard: false, selectionRegion: { selectLinks: true, filter: isRegionSelectable } };
+const EDIT_INTERACTIONS: InteractionsOptions = { keyboard: false, selectionRegion: regionOf as SelectionRegionCallback };
 // While the plant runs the diagram is not edited: no selection, no shortcuts of the diagram.
 const RUN_INTERACTIONS: InteractionsOptions = { keyboard: false, selection: false };
 // The screen shown: it fills the window, nothing pans nor zooms it.

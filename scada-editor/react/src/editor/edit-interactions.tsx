@@ -12,7 +12,7 @@ import { usePreferences } from './preferences';
  * The pointer on the canvas while editing, beyond the diagram's own (a click selects the cell, a drag of the blank
  * canvas pans it, a drag with Shift selects a region):
  * - a click on a member of a group selects the group, a click on a member of the selected group the member (one
- *   level further in); with Cmd / Ctrl the cell of the level of the selection added or removed;
+ *   level further in); with Shift or Cmd / Ctrl the cell of the level of the selection added or removed;
  * - *Move selected shapes only*: a press on a shape not selected (nor the group it would move) pans the canvas;
  * - a drag with Cmd / Ctrl drags a copy of the shape (or of the connection, detached from what it connected); the
  *   original stays where it is, connected.
@@ -107,12 +107,9 @@ export function EditInteractions() {
 
     // After the diagram's own `cell:pointerclick` (the core triggers `element:` / `link:pointerclick` after it).
     const onClick = (view: dia.CellView, event: dia.Event) => {
-        if (event.shiftKey) {
-            return;
-        }
         const before = selectedAtPress.current;
         const { model } = view;
-        if (event.metaKey || event.ctrlKey) {
+        if (event.shiftKey || event.metaKey || event.ctrlKey) {
             selectCells([...toggledSelection(before, model)]);
             return;
         }
