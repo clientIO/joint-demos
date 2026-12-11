@@ -10,8 +10,8 @@
   "license": "http://jointjs.com/license",
   "private": true,
   "dependencies": {
-    "@joint/layout-directed-graph": "4.3.0",
-    "@joint/plus": "4.3.4",
+    "@joint/layout-directed-graph": "4.3.5",
+    "@joint/plus": "4.3.5",
     "vue": "^2.6.11"
   },
   "devDependencies": {

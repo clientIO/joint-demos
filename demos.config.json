@@ -29,6 +29,14 @@
     "data-modeling": {
       "variant": "react"
     },
+    "playbook-collaboration": {
+      "variant": "react",
+      "viewport": {
+        "width": 1280,
+        "height": 692
+      },
+      "skipScreenshotComparison": true
+    },
     "mermaid-editor": {
       "variant": "react",
       "viewport": {
@@ -88,6 +96,26 @@
     },
     "team-order": {
       "skipScreenshotComparison": true
+    },
+    "liveblocks-collaboration": {
+      "skipScreenshotComparison": true
+    },
+    "libavoid-standalone-link-routing": {
+      "extraVariants": [
+        {
+          "variant": "js",
+          "script": "build-web-worker",
+          "name": "libavoid-standalone-link-routing-web-worker"
+        },
+        {
+          "variant": "js",
+          "script": "build-web-worker-perf",
+          "name": "libavoid-standalone-link-routing-web-worker-perf"
+        },
+        {
+          "variant": "react"
+        }
+      ]
     }
   }
 }

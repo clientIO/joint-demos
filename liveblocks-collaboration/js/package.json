@@ -1,0 +1,19 @@
+{
+    "name": "@joint/demo-liveblocks-collaboration-js",
+    "private": true,
+    "version": "0.0.0",
+    "license": "http://jointjs.com/license",
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "preview": "vite preview"
+    },
+    "devDependencies": {
+        "vite": "^7.3.1"
+    },
+    "dependencies": {
+        "@joint/core": "4.3.5",
+        "@liveblocks/client": "^3.25.0"
+    }
+}
