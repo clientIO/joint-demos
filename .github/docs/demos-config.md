@@ -34,7 +34,7 @@ Demos not listed in the config use default behavior. All fields are optional.
 | `extraVariants` | `object[]` | build script | More versions of the demo to build and deploy, each into its own `_site/<name>/` folder next to the default one. Each entry takes `variant`, `script` and `buildFlags` as above (`variant` defaults to the demo's default variant, `buildFlags` to the defaults of its build tool, not the demo's `buildFlags`), and `name`, the folder (default `<demo-name>-<variant>`, or `<demo-name>-default` without a `variant`). A name is a single folder name (letters, digits, `.`, `_`, `-`), unique, and not another demo's. Unlike `variant`, a missing extra variant directory is skipped, not replaced by the default. Not used by the screenshot scripts. |
 | `viewport` | `object` | screenshot script | Custom viewport size `{ "width": N, "height": N }` for screenshots. Defaults to 1024x768. |
 | `unlisted` | `boolean` | CLI tooling | Hides the demo from `@joint/cli list`. Still builds and deploys normally. |
-| `skipScreenshotComparison` | `boolean` | compare-screenshots script | Excludes the demo from screenshot regression comparison only. Unlike `skip`, it has no effect on build-demos.sh or screenshot-demos.mjs — the demo still builds and deploys normally. |
+| `skipScreenshotComparison` | `boolean` | compare-screenshots script | Excludes the demo from screenshot regression comparison only. Unlike `skip`, it has no effect on build-demos.sh, test-demos.sh or screenshot-demos.mjs — the demo still builds, tests and deploys normally. |
 | `screenshotThreshold` | `number` | compare-screenshots script | Per-demo max allowed % of differing pixels before the demo is flagged as mismatched. Overrides the script's `--threshold` value (default: 1). |
 
 ## Default behavior
@@ -120,3 +120,5 @@ Exclude a demo from screenshot regression comparison, while still building/deplo
 - [`demos.config.json`](../../demos.config.json) — the config file
 - [`.github/scripts/build-demos.sh`](../scripts/build-demos.sh) — the build script that reads it
 - [`.github/docs/build-demos.md`](./build-demos.md) — documentation for the build script
+- [`.github/scripts/test-demos.sh`](../scripts/test-demos.sh) — the test script, which reads the same `variant`, `skip` and `buildFlags` fields
+- [`.github/docs/test-demos.md`](./test-demos.md) — documentation for the test script
