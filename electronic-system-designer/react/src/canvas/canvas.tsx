@@ -22,6 +22,8 @@ import {
     Selection,
     Snaplines,
     useGraph,
+    useOnGraphEvents,
+    useOnPaperEvents,
     usePaper,
     usePaperScroller,
     useSelectionCollection,
@@ -124,6 +126,7 @@ function frameRect(paperScroller: Scroller, rect: g.Rect): void {
 // PaperScroller never syncs its scroll position — the view stays a stale CSS
 // transform and virtual rendering culls parts that are on screen.
 function FitOnLoad({ drillDown }: { readonly drillDown: boolean }) {
+    const { graph } = useGraph();
     const { paperScroller, zoomToFit } = usePaperScroller();
     // Only the connectivity sheet answers a drill-down ("Open detailed
     // connectivity" / double-click on a block): it zooms to that block's parts.
@@ -137,14 +140,13 @@ function FitOnLoad({ drillDown }: { readonly drillDown: boolean }) {
         if (focusSubsystemId === null || !paperScroller) return;
         const { design, clearFocusSubsystem } = useDesignerStore.getState();
         clearFocusSubsystem();
-        const graph = paperScroller.options.paper.model;
         const members = design.components
             .filter((component) => component.subsystemId === focusSubsystemId)
             .flatMap((component) => graph.getCell(component.id) ?? []);
         const bounds = graph.getCellsBBox(members);
         if (bounds === null) zoomToFit(fitPadding());
         else frameRect(paperScroller, bounds);
-    }, [focusSubsystemId, paperScroller, zoomToFit]);
+    }, [focusSubsystemId, graph, paperScroller, zoomToFit]);
     return null;
 }
 
@@ -451,20 +453,14 @@ function useCanvasAccessibility(rootRef: RefObject<HTMLDivElement | null>) {
         };
     }, [rootRef, selectCells, paperScroller, paper]);
 
-    // Pressing a MAGNET starts a wire instead of a plain element press, so the
-    // owner wouldn't get selected. The React event map has click/dblclick for
-    // magnets but no pointerdown, so this one binding stays on the raw paper
-    // event; plain element presses use the `onElementPointerDown` prop.
-    useEffect(() => {
-        if (!paper) return;
-        const selectOwner = (elementView: { model: { id: CellId } }): void => {
+    // Pressing a MAGNET starts a wire instead of a plain element press, so
+    // `onElementPointerDown` does not fire and the owner wouldn't get selected.
+    // The event has no `on*` prop; the hook takes the JointJS name as well.
+    useOnPaperEvents({
+        'element:magnet:pointerdown': (elementView: dia.ElementView) => {
             selectCells([elementView.model.id]);
-        };
-        paper.on('element:magnet:pointerdown', selectOwner);
-        return () => {
-            paper.off('element:magnet:pointerdown', selectOwner);
-        };
-    }, [paper, selectCells]);
+        },
+    });
 }
 
 interface SheetProps {
@@ -618,32 +614,28 @@ const SCH_ROUTING: AvoidTracking = {
  */
 function FitBoards() {
     const { graph } = useGraph();
-    useEffect(() => {
-        const fit = (board: dia.Cell | null | undefined): void => {
-            if (board?.isElement() && isBoardFrameCell(board.get('data'))) {
-                board.fitToChildren({ padding: BOARD_PADDING });
-            }
-        };
-        const onMove = (
-            cell: dia.Cell,
-            _value: unknown,
-            opt: { translateBy?: dia.Cell.ID },
-        ): void => {
-            if (opt.translateBy !== undefined && opt.translateBy !== cell.id) return;
-            fit(cell.getParentCell());
-        };
-        const onParent = (cell: dia.Cell): void => {
+    const fit = (board: dia.Cell | null | undefined): void => {
+        if (board?.isElement() && isBoardFrameCell(board.get('data'))) {
+            board.fitToChildren({ padding: BOARD_PADDING });
+        }
+    };
+    const onMove = (
+        cell: dia.Cell,
+        _value: unknown,
+        opt: { translateBy?: dia.Cell.ID },
+    ): void => {
+        if (opt.translateBy !== undefined && opt.translateBy !== cell.id) return;
+        fit(cell.getParentCell());
+    };
+    useOnGraphEvents({
+        'change:position': onMove,
+        'change:size': onMove,
+        'change:parent': (cell: dia.Cell) => {
             const previous: unknown = cell.previous('parent');
             if (typeof previous === 'string') fit(graph.getCell(previous));
             fit(cell.getParentCell());
-        };
-        graph.on('change:position change:size', onMove);
-        graph.on('change:parent', onParent);
-        return () => {
-            graph.off('change:position change:size', onMove);
-            graph.off('change:parent', onParent);
-        };
-    }, [graph]);
+        },
+    });
     return null;
 }
 
@@ -668,6 +660,8 @@ function ViewFrame({
 }
 
 interface CanvasProps {
+  /** Also turns the built-in shortcuts on and off: they listen on the document,
+   * so a hidden canvas would still delete or select all on its own. */
   readonly isVisible: boolean;
 }
 
@@ -677,7 +671,7 @@ export const ArchitectureCanvas = memo(function ArchitectureCanvas({ isVisible }
     const onCellsChange = useDesignerStore((state) => state.onArchCellsChange);
     return (
         <ViewFrame isVisible={isVisible}>
-            <Diagram cells={cells} onCellsChange={onCellsChange}>
+            <Diagram cells={cells} onCellsChange={onCellsChange} interactions={{ keyboard: isVisible }}>
                 <Sheet
                     label="System architecture canvas"
                     renderElement={RenderArchCell}
@@ -697,7 +691,7 @@ export const ConnectivityCanvas = memo(function ConnectivityCanvas({ isVisible }
     const onCellsChange = useDesignerStore((state) => state.onSchCellsChange);
     return (
         <ViewFrame isVisible={isVisible}>
-            <Diagram cells={cells} onCellsChange={onCellsChange}>
+            <Diagram cells={cells} onCellsChange={onCellsChange} interactions={{ keyboard: isVisible }}>
                 <FitBoards />
                 <Sheet
                     label="Detailed connectivity canvas"

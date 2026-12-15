@@ -8,7 +8,7 @@
 // Enter/Space places the item at the viewport center through a store action.
 
 import { useDeferredValue, useMemo, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { Stencil, usePaperScroller, useSelectionCollection, useStencil } from '@joint/react-plus';
+import { Stencil, usePaper, usePaperScroller, useSelectionCollection, useStencil } from '@joint/react-plus';
 import { useShallow } from 'zustand/react/shallow';
 import { Plus, Search, X } from 'lucide-react';
 import {
@@ -148,6 +148,7 @@ interface PaletteRowProps {
 
 function PaletteRow({ title, subtitle, thumb, mint, place }: PaletteRowProps) {
     const { startCellDrag } = useStencil();
+    const { paper } = usePaper();
     const { paperScroller } = usePaperScroller();
     const { selectCells } = useSelectionCollection();
     const announce = useAnnouncer();
@@ -162,10 +163,10 @@ function PaletteRow({ title, subtitle, thumb, mint, place }: PaletteRowProps) {
     };
 
     const placeAtCenter = () => {
-        const area = paperScroller?.getVisibleArea();
-        const center = area ? area.center() : { x: 300, y: 300 };
-        const snap = (value: number) => Math.round(value / 4) * 4;
-        const placed = place({ x: snap(center.x), y: snap(center.y) });
+        if (!paper || !paperScroller) return;
+        const { gridSize = 1 } = paper.options;
+        const { x, y } = paperScroller.getVisibleArea().center().snapToGrid(gridSize);
+        const placed = place({ x, y });
         // The store bails without committing when there is nowhere to put the
         // part — say THAT, never a success that did not happen. On success,
         // SELECT the new item: the frame + inspector card are the visible

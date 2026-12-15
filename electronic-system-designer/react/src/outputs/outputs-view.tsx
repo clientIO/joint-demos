@@ -8,6 +8,7 @@
 // canvases edit, so the documents are correct the moment an edit lands.
 
 import { useMemo, type ReactNode } from 'react';
+import { util } from '@joint/plus';
 import { Download, FileJson, FileSpreadsheet, FileText } from 'lucide-react';
 import { FindingFixButton } from '@/components/finding-fix-button';
 import { Button } from '@/components/ui/button';
@@ -33,14 +34,7 @@ import { PartSymbol } from '@/symbols/part-symbol';
 
 /** Browser download of a generated text document. */
 function download(filename: string, text: string, mime: string): void {
-    const url = URL.createObjectURL(new Blob([text], { type: mime }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = filename;
-    anchor.click();
-    // Revoke on the next tick — a synchronous revoke can abort the download in
-    // Safari when several exports fire back to back.
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    util.downloadBlob(new Blob([text], { type: mime }), filename);
 }
 
 const TH = 'text-tag border-b border-border px-2 py-1.5 text-left text-muted-foreground';
