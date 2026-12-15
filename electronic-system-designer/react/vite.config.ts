@@ -13,16 +13,18 @@ import { visualizer } from 'rollup-plugin-visualizer';
  * Until then the plugin warns at build time if the package source changes
  * and the switch no longer applies.
  *
- * The router always turns both on, with no option to turn them off:
- * - `nudgeOrthogonalSegmentsConnectedToShapes` nudges the end segments of
- *   wires that share a pin apart, so they attach beside the pin, not on it;
- * - `nudgeSharedPathsWithCommonEndPoint` nudges wires leaving one pin apart
- *   along their whole shared path, so three GND wires run as three parallel
- *   lines instead of one trunk that branches (the schematic convention).
- * In the Worker they run inside the package's own module, so they are
- * switched off in the package source at build time (both providers).
+ * The router always turns on `nudgeOrthogonalSegmentsConnectedToShapes`,
+ * with no option to turn it off: it nudges the end segments of wires that
+ * share a pin apart, so they attach beside the pin, not on it. In the Worker
+ * it runs inside the package's own module, so it is switched off in the
+ * package source at build time (both providers).
+ *
+ * `nudgeSharedPathsWithCommonEndPoint` stays on, although wires leaving one
+ * pin then run as parallel lines instead of one trunk that branches: with it
+ * off, libavoid crashes in `processTransaction()` ("memory access out of
+ * bounds") after a part is moved, and no wire is routed again.
  */
-const ROUTER_OPTIONS_OFF = ['nudgeOrthogonalSegmentsConnectedToShapes', 'nudgeSharedPathsWithCommonEndPoint'];
+const ROUTER_OPTIONS_OFF = ['nudgeOrthogonalSegmentsConnectedToShapes'];
 
 function keepRouteEndsOnPorts(): Plugin {
     return {
