@@ -1,8 +1,12 @@
-import type { ConnectionStrategy, ValidateConnection } from '@joint/react-plus';
-import { isConnectionData } from '../connections/connections';
+import { g } from '@joint/plus';
+import type { dia } from '@joint/plus';
+import type { ConnectionStrategy, PaperOptions } from '@joint/react-plus';
+import { isConnectionData, type ConnectionKind } from '../connections/connections';
+import { footprintOf, isTerminalPort, shapePortsOf, type Size } from '../shapes/geometry';
 import { specOf } from '../shapes/registry';
 import { isShapeData } from '../shapes/shape-data';
 import type { ShapeData } from '../shapes/types';
+import { isLocked } from './locks';
 
 /*
  * Where a link end connects: to the center of a pipe stub or a terminal (a port), else to a side of the element
@@ -59,16 +63,60 @@ export const connectionStrategy: ConnectionStrategy = ({ end, model, dropPoint, 
 const UNCONNECTABLE = new Set(['Screen', 'Group', 'Rectangle', 'Ellipse']);
 
 /**
- * Whether the end may connect there: to an element, not to the screen, a group, a shape of the background or a
- * locked one. Which part of it (a stub, a terminal, the body) depends on the kind of the link, which the callback
- * is not given: any part is accepted.
+ * Whether a connection of the kind may connect to the shape, at the port or at its body (no port): a pipe to a pipe
+ * stub (to a side of a shape without any), a wire to an electrical terminal, a signal line, an arrow and a conveyor to
+ * the body. No pipe nor conveyor to an electrical shape (terminals only), to a label an arrow only.
  */
-export const validateConnection: ValidateConnection = ({ source, target, endType }) => {
-    const { model } = endType === 'source' ? source : target;
-    if (!model.isElement()) {
+export function acceptsConnection(kind: ConnectionKind, data: ShapeData, size: Size, port: string | undefined): boolean {
+    const spec = specOf(data.kind);
+    if (!spec || UNCONNECTABLE.has(spec.kind)) {
         return false;
     }
-    const data = shapeDataOf(model.get('data'));
-    const spec = specOf(data?.kind);
-    return data !== undefined && spec !== undefined && !UNCONNECTABLE.has(spec.kind) && data.locked !== true;
+    if (spec.kind === 'Label') {
+        return kind === 'Arrow';
+    }
+    const ports = shapePortsOf(spec, data, size);
+    const hasStubs = (ports.stubs ?? []).length > 0;
+    const isElectrical = !hasStubs && (ports.terminals ?? []).length > 0;
+    switch (kind) {
+        case 'Pipe':
+            return hasStubs ? port !== undefined && !isTerminalPort(ports, port) : !isElectrical;
+        case 'Wire':
+            return isTerminalPort(ports, port);
+        case 'SignalLine':
+        case 'Arrow':
+            return port === undefined;
+        case 'Conveyor':
+            return port === undefined && !isElectrical;
+    }
+}
+
+/** Where a dragged end of a connection may connect (see `acceptsConnection()`): to an element that is not locked. */
+const validateConnection: dia.Paper.Options['validateConnection'] = (sourceView, sourceMagnet, targetView, targetMagnet, end, linkView) => {
+    const [view, magnet] = end === 'source' ? [sourceView, sourceMagnet] : [targetView, targetMagnet];
+    const linkData: unknown = linkView.model.get('data');
+    if (!view?.model.isElement() || isLocked(view.model) || !isConnectionData(linkData)) {
+        return false;
+    }
+    const data = shapeDataOf(view.model.get('data'));
+    const port = magnet ? view.findAttribute('port', magnet) ?? undefined : undefined;
+    return data !== undefined && acceptsConnection(linkData.kind, data, view.model.size(), port);
 };
+
+/**
+ * The box of a shape is its whole drawing: a dragged end is looked for around it, and the pipe stubs reach out of the
+ * element's own box (what the paper measures by default). Anything else is measured as drawn.
+ */
+const measureNode: dia.Paper.Options['measureNode'] = (node, view) => {
+    const { model } = view;
+    const data = node === view.el && model.isElement() ? shapeDataOf(model.get('data')) : undefined;
+    const spec = specOf(data?.kind);
+    return model.isElement() && data && spec ? new g.Rect(footprintOf(spec, data, model.size())) : view.computeNodeBoundingRect(node);
+};
+
+/**
+ * The rules for the canvas.
+ * TODO: the `validateConnection` prop of the paper instead - its callback is not given the link (the rules depend on
+ * its kind), and it fails while the other end of the link is connected to nothing (@joint/react 4.3.7).
+ */
+export const CONNECTION_OPTIONS: PaperOptions = { validateConnection, measureNode };

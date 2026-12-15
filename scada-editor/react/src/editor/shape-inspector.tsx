@@ -243,7 +243,8 @@ function ElementFields({ cell }: { readonly cell: Inspected }) {
             {spec?.control && (
                 <FieldGroup title="Controls">
                     <ToggleField label="Use controls" value={data.controls !== false} onCommit={(isUsed) => writeData((previous) => ({ ...previous, controls: isUsed }))} />
-                    {data.controls !== false && (
+                    {/* The buttons and the slider are beside the shape; a checkbox is in its corner. */}
+                    {spec.control !== 'power' && data.controls !== false && (
                         <SideField label="Control position" value={typeof data.controlPosition === 'string' ? data.controlPosition : undefined} onCommit={(controlPosition) => writeData((previous) => ({ ...previous, controlPosition }))} />
                     )}
                 </FieldGroup>

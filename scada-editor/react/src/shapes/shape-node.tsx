@@ -1,4 +1,5 @@
 import { selectElementAngle, selectElementSize, useCell } from '@joint/react-plus';
+import { useIsLocked } from '../editor/locks';
 import { FlipProvider } from './directional';
 import { shapePortsOf, type Size } from './geometry';
 import { Stubs, Terminals } from './parts';
@@ -14,6 +15,8 @@ interface ShapeDrawingProps {
     /** The rotation of the element; the label is kept horizontal. */
     readonly angle: number;
     readonly hasLabel: boolean;
+    /** Locked on the canvas: the pointer goes through it while editing. */
+    readonly isLocked?: boolean;
 }
 
 /**
@@ -21,7 +24,7 @@ interface ShapeDrawingProps {
  * flip), the stubs over it, the terminals, the label. The data attributes say its state to the stylesheets
  * (the run-mode animations, the locked look).
  */
-export function ShapeDrawing({ spec, data, size, angle, hasLabel }: ShapeDrawingProps) {
+export function ShapeDrawing({ spec, data, size, angle, hasLabel, isLocked = false }: ShapeDrawingProps) {
     const surface = useSurface(spec, data.style);
     const ports = shapePortsOf(spec, data, size);
     const { Drawing } = spec;
@@ -32,7 +35,7 @@ export function ShapeDrawing({ spec, data, size, angle, hasLabel }: ShapeDrawing
             data-kind={spec.kind}
             data-power={data.plant?.power ? true : undefined}
             data-open={data.plant?.open ? true : undefined}
-            data-locked={data.locked === true ? true : undefined}
+            data-locked={isLocked ? true : undefined}
             data-finish={surface.finish}
         >
             {surface.defs}
@@ -54,9 +57,10 @@ export function ShapeDrawing({ spec, data, size, angle, hasLabel }: ShapeDrawing
 export function ShapeNode(data: ShapeData) {
     const size = useCell(selectElementSize);
     const angle = useCell(selectElementAngle);
+    const isLocked = useIsLocked();
     const spec = specOf(data.kind);
     if (!spec) {
         return null;
     }
-    return <ShapeDrawing spec={spec} data={data} size={size} angle={angle} hasLabel />;
+    return <ShapeDrawing spec={spec} data={data} size={size} angle={angle} hasLabel isLocked={isLocked} />;
 }

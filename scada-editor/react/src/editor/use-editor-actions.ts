@@ -9,6 +9,7 @@ import { isShapeData } from '../shapes/shape-data';
 import type { Flip, ShapeData } from '../shapes/types';
 import { GRID_SIZE } from './connection-rules';
 import { fitGroupsOf, GROUP_PADDING, isGroupCell, parentIdOf } from './group-levels';
+import { isLocked, lockOwner } from './locks';
 import { createShape, nextTag, seriesOf } from './new-cells';
 import { withoutKey } from './objects';
 import { PAPER_ID } from './paper-id';
@@ -90,7 +91,6 @@ export function useEditorActions() {
 
     const selected = (): dia.Cell[] => collection.toArray();
     const selectedIds = (): CellId[] => selected().map((cell) => cell.id);
-    const isLocked = (cell: dia.Cell) => dataOfCell(cell)?.locked === true;
 
     /** The selected shapes that can be flipped along the axis. */
     const flipTargets = (axis: FlipAxis) => selected().filter((cell) => {
@@ -259,16 +259,29 @@ export function useEditorActions() {
         orderSelected(isUp);
     }, { name: 'to-layer' });
 
-    /** Locked: the pointer goes through, nothing connects, not selected. */
+    /** The selected elements that can be locked (a group with its members): not the screen, it is the area run mode shows. */
+    const lockable = () => selected().filter((cell) => cell.isElement() && dataOfCell(cell)?.kind !== 'Screen');
+
+    /** Locked: the pointer goes through, nothing connects, not selected (see `locks.ts`). */
     const lock = () => {
-        // Not the screen: it is the area run mode shows, not a part of the drawing.
-        const elements = selected().filter((cell) => cell.isElement() && dataOfCell(cell)?.kind !== 'Screen');
+        const elements = lockable();
         selectCells([]);
         transaction(() => {
             for (const element of elements) {
                 setCellData(element.id, (previous) => ({ ...previous, locked: true }));
             }
         }, { name: 'lock' });
+    };
+
+    /**
+     * What is locked at the point, if anything: the locked shape drawn on top there (not a group: it draws nothing),
+     * or the locked group it is in - unlocked as a whole.
+     */
+    const lockedAt = (point: Point): dia.Cell | undefined => {
+        const [top] = graph.findElementsAtPoint(point)
+            .filter((element) => !isGroupCell(element) && isLocked(element))
+            .sort((a, b) => drawOrder(graph, b) - drawOrder(graph, a));
+        return top && lockOwner(top);
     };
 
     const unlock = (ids: readonly CellId[]) => {
@@ -413,7 +426,9 @@ export function useEditorActions() {
         connectedEnds,
         order,
         moveToLayer,
+        lockable,
         lock,
+        lockedAt,
         unlock,
         group,
         ungroup,

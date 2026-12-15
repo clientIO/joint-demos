@@ -6,6 +6,7 @@ import {
     useGraphHistory,
     useCells,
     useGraphHistoryStack,
+    useOnPaperEvents,
     usePaperScroller,
     useSelectionCollection,
     type CellRecord,
@@ -145,10 +146,19 @@ function Editor({ isRunning, setIsRunning, onScreenShownChange, isDark, onToggle
         setPanel(next);
     };
 
-    // Anything but the screen selected closes the settings: its inspector shows instead.
-    if (panel.kind === 'settings' && selectedIds !== '' && selectedIds !== screenId) {
+    // A cell selected takes the panel: its inspector shows instead of the settings (the screen is selected with them)
+    // and of a shape of the palette - not back when it is deselected.
+    if (isAnySelected && panel.kind !== 'selection' && !(panel.kind === 'settings' && selectedIds === screenId)) {
         setPanel({ kind: 'selection' });
     }
+    useOnPaperEvents(PAPER_ID, {
+        // A press on the blank canvas closes the preview, as it clears a selection (with Shift it starts a region).
+        onBlankPointerDown: ({ event }) => {
+            if (panel.kind === 'preview' && !event.shiftKey) {
+                setPanel({ kind: 'selection' });
+            }
+        },
+    });
     /*
      * The settings open (editing): the screen is selected with them - again when it comes back (enabled, an undo, back
      * from run mode, another diagram opened).
@@ -269,7 +279,7 @@ function Editor({ isRunning, setIsRunning, onScreenShownChange, isDark, onToggle
                         {/* Hidden, not removed: its stencil drags the copies of the canvas too (Cmd + drag). */}
                         {!isRunning && !isPhone && (
                             <aside aria-label="Palette" hidden={!isPaletteShown} className="w-64 shrink-0 overflow-hidden border-r border-rule bg-paper-2">
-                                <Stencil paper={PAPER_ID} className="h-full">
+                                <Stencil paper={PAPER_ID} className="h-full" onCellDrop={({ model }) => selectCells([model.id])}>
                                     <ShapePalette
                                         previewed={panel.kind === 'preview' && isInspectorShown && !isAnySelected ? panel.shape : null}
                                         onPreview={(kind) => {

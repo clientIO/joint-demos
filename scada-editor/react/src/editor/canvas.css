@@ -59,18 +59,38 @@
     display: none;
 }
 
-/* A locked shape lets the pointer through while editing (a background image, a frame). */
-[data-mode=edit] .joint-element:has(> * > .scada-shape[data-locked]) {
+/* A locked cell lets the pointer through while editing (a background image, a member of a locked group). */
+[data-mode=edit] .joint-element:has(> * > .scada-shape[data-locked]),
+[data-mode=edit] .joint-link:has(> * > .scada-connection-frame[data-locked]) {
     pointer-events: none;
 }
 
-/* The selection in the accent color (the library's frame is a neutral gray, hard to see on the canvas), the region
- * of Shift + drag too. */
+/*
+ * The selection: the frames on the diagram in one color, the controls over it (the handles, the region of Shift + drag,
+ * the view in the minimap) in a lighter one in the dark theme. The frame of a shape is the one of the selection, its
+ * handles add none of their own: filled with the background, with their color under the pointer.
+ */
 .scada-canvas {
-    --jj-selection-frame-color: var(--color-accent);
-    --jj-selection-frame-width: 2px;
-    --jj-selection-region-fill: var(--color-accent);
-    --jj-selection-region-border-color: var(--color-accent);
+    --selection: #0075f2;
+    --selection-control: #0075f2;
+    --jj-selection-frame-color: var(--selection);
+    --jj-selection-frame-width: 1.5px;
+    --jj-selection-frame-radius: 2px;
+    --jj-selection-region-fill: var(--selection-control);
+    --jj-selection-region-border-color: var(--selection-control);
+    --jj-ft-border-color: transparent;
+    --jj-ft-handle-background: var(--color-paper);
+    --jj-ft-handle-border-color: var(--selection-control);
+    --jj-ft-handle-border-width: 1.5px;
+    --jj-ft-handle-hover-background: var(--selection-control);
+    --jj-ft-handle-hover-border-color: var(--selection-control);
+    --jj-ft-handle-hover-border-width: 1.5px;
+    --jj-ft-handle-active-background: var(--selection-control);
+    --jj-ft-handle-active-border-color: var(--selection-control);
+}
+
+[data-theme=dark] .scada-canvas {
+    --selection-control: #38bdf8;
 }
 
 /* The frames of the selection: solid; a selected group's dashed (it draws nothing of its own). */
@@ -82,10 +102,65 @@
     --jj-selection-frame-pattern: dashed;
 }
 
+/* The hovered cell: framed as a selected one, faintly. The pointer goes through to the cell (an overlay takes it by an
+ * inline style of the library). */
+.scada-hover {
+    pointer-events: none !important;
+}
+
+.scada-hover-frame {
+    border: var(--jj-selection-frame-width) solid var(--selection);
+    border-radius: var(--jj-selection-frame-radius);
+    opacity: 0.4;
+}
+
+.scada-hover-frame.scada-group-frame {
+    border-style: dashed;
+}
+
+/* A connection hovered or selected: outlined along its route, behind its line. */
+.scada-connection-outline {
+    fill: none;
+    stroke: var(--selection);
+    stroke-linejoin: round;
+    stroke-linecap: square;
+    pointer-events: none;
+}
+
+.scada-connection-outline.is-hover {
+    stroke-opacity: 0.4;
+}
+
+/* The handles of the selected connection: dots at its ends, smaller ones at its bends - ringed with the background,
+ * lifted a little from the line. */
+.scada-connection-end,
+.scada-connection-bend {
+    fill: var(--selection);
+    stroke: var(--color-paper);
+    stroke-width: 2.5;
+    cursor: move;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
+    /* Not a transform: the handles are placed by their `transform` attribute. */
+    transition: r 120ms ease-out;
+}
+
+.scada-connection-end:hover {
+    r: 12px;
+}
+
+.scada-connection-bend:hover {
+    r: 9px;
+}
+
+/* A press on the line of the selected connection adds a bend. */
+.scada-canvas .joint-vertices-path {
+    cursor: cell;
+}
+
 /* The badge of a selected group over its frame: its ID and how many elements it has. */
 .scada-group-badge {
     font: 600 13px var(--font-body);
-    color: var(--jj-selection-frame-color, var(--color-accent));
+    color: var(--selection);
     white-space: nowrap;
     pointer-events: none;
 }
@@ -131,7 +206,7 @@
     background: color-mix(in srgb, var(--color-paper) 92%, transparent);
     backdrop-filter: blur(4px);
     --jj-nav-background: transparent;
-    --jj-nav-viewport-border-color: var(--color-accent);
+    --jj-nav-viewport-border-color: var(--selection-control);
     --jj-nav-viewport-border-width: 1.5px;
     --jj-nav-viewport-fill-color: transparent;
 }

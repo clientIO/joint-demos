@@ -9,3 +9,6 @@ export const ZOOM_STEP = 1.2;
 
 /** Selects the zoom of the view, as a whole percentage. */
 export const selectZoom = (viewport: { readonly zoom: number }): number => Math.round(viewport.zoom * 100);
+
+/** How far around a shape its frame is: selected, hovered, with its handles. */
+export const SELECTION_PADDING = 6;

@@ -8,6 +8,7 @@ import { specOf } from '../shapes/registry';
 import { isShapeData } from '../shapes/shape-data';
 import { useDiagramMeta } from './diagram-meta';
 import { useEscapeLayer } from './escape-layers';
+import { lockedIdsOf } from './locks';
 import { PAPER_ID } from './paper-id';
 
 /*
@@ -37,10 +38,10 @@ interface FindEntry {
 /** A search ignores the case and the dashes. */
 const normalize = (text: string) => text.toLowerCase().replaceAll('-', '');
 
-/** The entry of a cell with an ID or a name (not a locked one: the background), as one line. */
+/** The entry of a cell with an ID or a name, as one line. */
 function entryLineOf(cell: Computed<CellRecord>): string | null {
     const { data } = cell;
-    if (!isShapeData(data) || data.locked === true) {
+    if (!isShapeData(data)) {
         return null;
     }
     const tag = data.tag ?? '';
@@ -52,9 +53,11 @@ function entryLineOf(cell: Computed<CellRecord>): string | null {
     return [String(cell.id), tag, name, spec?.title ?? data.kind, spec?.description ?? ''].join(FIELD_SEPARATOR);
 }
 
-/** The entries as one string (a primitive: the list renders again only when one of them changes). */
-const selectEntryLines = (cells: ReadonlyArray<Computed<CellRecord>>): string =>
-    cells.flatMap((cell) => entryLineOf(cell) ?? []).join(ENTRY_SEPARATOR);
+/** The entries as one string (a primitive: the list renders again only when one of them changes): not the locked cells. */
+const selectEntryLines = (cells: ReadonlyArray<Computed<CellRecord>>): string => {
+    const lockedIds = lockedIdsOf(cells);
+    return cells.flatMap((cell) => (lockedIds.includes(cell.id) ? [] : entryLineOf(cell) ?? [])).join(ENTRY_SEPARATOR);
+};
 
 /** The entries by their IDs (`P-2` before `P-10`); the ones without at the end, by their names. */
 function entriesOf(lines: string): FindEntry[] {

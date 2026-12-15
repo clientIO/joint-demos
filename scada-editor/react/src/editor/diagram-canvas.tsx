@@ -21,6 +21,7 @@ import {
     type NavigatorLinkStyleCallback,
     type NavigatorOptions,
     type PaperProps,
+    type PortalSelector,
     type SelectionFramesOptions,
     type SelectionProps,
 } from '@joint/react-plus';
@@ -29,8 +30,12 @@ import { specOf } from '../shapes/registry';
 import { createSurfaceDefs, SurfaceDefsContext } from '../shapes/surface';
 import { isShapeData } from '../shapes/shape-data';
 import { ShapeNode } from '../shapes/shape-node';
-import { connectionStrategy, GRID_SIZE, validateConnection } from './connection-rules';
-import { FIT_OPTIONS, PAPER_ID } from './paper-id';
+import { FRAME_SELECTOR } from '../connections/connections';
+import { ConnectionFrame } from './connection-frame';
+import { CONNECTION_OPTIONS, connectionStrategy, GRID_SIZE } from './connection-rules';
+import { HoveredCellProvider, HoverFrame } from './hover-frame';
+import { lockedIdsOf, LockedCellsContext } from './locks';
+import { FIT_OPTIONS, PAPER_ID, SELECTION_PADDING } from './paper-id';
 import { usePreferences } from './preferences';
 import { PlantControls, RunMode } from '../runtime';
 import { CellMenu } from './cell-menu';
@@ -50,9 +55,6 @@ const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 3;
 // A click still counts as a click when the pointer moves this much, and moves nothing.
 const CLICK_THRESHOLD = 10;
-// How far around the selected shapes their frame is.
-const SELECTION_PADDING = 6;
-const SELECTION_COLOR = '#0075F2';
 // A thick line of the grid every this many thin ones.
 const MAJOR_GRID_FACTOR = 5;
 
@@ -80,7 +82,7 @@ const SNAP_LINKS_SELF = { distance: GRID_SIZE };
 
 /** Where a dragged link end would connect: outlined in the color of the selection. */
 const HIGHLIGHTING: PaperProps['highlighting'] = {
-    connecting: { name: 'mask', options: { padding: 3, attrs: { stroke: SELECTION_COLOR, strokeWidth: 2, strokeLinejoin: 'round' } } },
+    connecting: { name: 'mask', options: { padding: 3, attrs: { stroke: 'var(--selection)', strokeWidth: 2, strokeLinejoin: 'round' } } },
 };
 
 /**
@@ -99,8 +101,18 @@ const editInteractivityOf = (selection: mvc.Collection<dia.Cell>): CellInteracti
 /** A drag with Cmd / Ctrl drags a copy of the pressed cell: the selection doesn't move. */
 const ALLOW_TRANSLATE: SelectionProps['allowTranslate'] = ({ event }) => !isDuplicateEvent(event);
 
-/** The frame of a selected group is dashed (it draws nothing of its own). */
-const FRAMES: SelectionFramesOptions = { className: (model) => (isGroupCell(model) ? 'scada-group-frame' : '') };
+/**
+ * The frames of the selected shapes: a group's dashed (it draws nothing of its own). A connection is outlined along its
+ * route instead (see `ConnectionFrame`).
+ */
+const FRAMES: SelectionFramesOptions = {
+    shouldRender: (model) => !model.isLink(),
+    className: (model) => (isGroupCell(model) ? 'scada-group-frame' : ''),
+    margin: SELECTION_PADDING,
+};
+
+/** Where React renders into a cell: a connection behind its line, a shape where the library does. */
+const portalSelector: PortalSelector = ({ model }) => (model.isLink() ? FRAME_SELECTOR : undefined);
 
 // The screen doesn't snap to the elements; they snap to it.
 const canSnap = (view: { readonly model: { get: (key: string) => unknown } }) => {
@@ -287,50 +299,59 @@ export function DiagramCanvas({ isRunning, isScreenShown, hasMinimap, diagramVer
     const [preferences] = usePreferences();
     const { collection } = useSelectionCollection();
     const editInteractivity = useMemo(() => editInteractivityOf(collection), [collection]);
+    const lockedIds = useCells(lockedIdsOf);
     // The gradients of the surfaces, once in the paper (not in each element).
     const [surfaceDefs] = useState(createSurfaceDefs);
     return (
         <SurfaceDefsContext value={surfaceDefs}>
-            <div className="scada-canvas relative size-full">
-                <PaperScroller className="scada-scroller size-full touch-none" minZoom={MIN_ZOOM} maxZoom={MAX_ZOOM} tabIndex={0} role="application" aria-label={isRunning ? 'Plant, running' : 'Plant diagram, editing'}>
-                    <Paper
-                        id={PAPER_ID}
-                        className="scada-diagram size-full"
-                        renderElement={ShapeNode}
-                        gridSize={GRID_SIZE}
-                        drawGrid={isRunning ? false : GRID}
-                        drawGridSize={2 * GRID_SIZE}
-                        linkRouting={LINK_DEFAULTS}
-                        anchorNamespace={ANCHOR_NAMESPACE}
-                        connectionStrategy={connectionStrategy}
-                        validateConnection={validateConnection}
-                        snapLinks={SNAP_LINKS}
-                        snapLinksSelf={SNAP_LINKS_SELF}
-                        highlighting={HIGHLIGHTING}
-                        linkPinning
-                        interactive={isRunning ? false : editInteractivity}
-                        clickThreshold={CLICK_THRESHOLD}
-                        moveThreshold={CLICK_THRESHOLD}
-                    >
-                        {!isRunning && <Selection wrapper={false} frames={FRAMES} allowTranslate={ALLOW_TRANSLATE} />}
-                        <SurfaceDefsHost surfaceDefs={surfaceDefs} />
-                        <DerivedPorts />
-                        {!isRunning && <GroupFrames />}
-                        {!isRunning && <SelectionHandles />}
-                        {!isRunning && preferences.snaplines && <Snaplines usePaperGrid canSnap={canSnap} />}
-                        {isRunning ? <RunMode /> : <PlantControls isInert />}
-                    </Paper>
-                    <FitView version={diagramVersion} isRunning={isRunning} isScreenShown={isScreenShown} />
-                    {!isRunning && <CellMenu />}
-                    {!isRunning && <KeyboardShortcuts />}
-                    {!isRunning && <EditInteractions />}
-                </PaperScroller>
-                {hasMinimap && !isRunning && (
-                    <div className="scada-minimap absolute right-4 bottom-4 z-20 overflow-hidden rounded-lg border border-rule shadow-[var(--shadow-panel)]">
-                        <Navigator paper={PAPER_ID} elementStyle={MINIMAP_STYLE} linkStyle={MINIMAP_LINK_STYLE} options={MINIMAP_OPTIONS} className="h-[150px] w-[220px]" aria-label="Minimap" />
+            <LockedCellsContext value={lockedIds}>
+                <HoveredCellProvider isActive={!isRunning}>
+                    <div className="scada-canvas relative size-full">
+                        <PaperScroller className="scada-scroller size-full touch-none" minZoom={MIN_ZOOM} maxZoom={MAX_ZOOM} tabIndex={0} role="application" aria-label={isRunning ? 'Plant, running' : 'Plant diagram, editing'}>
+                            <Paper
+                                id={PAPER_ID}
+                                className="scada-diagram size-full"
+                                renderElement={ShapeNode}
+                                gridSize={GRID_SIZE}
+                                drawGrid={isRunning ? false : GRID}
+                                drawGridSize={2 * GRID_SIZE}
+                                linkRouting={LINK_DEFAULTS}
+                                anchorNamespace={ANCHOR_NAMESPACE}
+                                connectionStrategy={connectionStrategy}
+                                snapLinks={SNAP_LINKS}
+                                snapLinksSelf={SNAP_LINKS_SELF}
+                                highlighting={HIGHLIGHTING}
+                                linkPinning
+                                markAvailable={false}
+                                options={CONNECTION_OPTIONS}
+                                renderLink={isRunning ? undefined : ConnectionFrame}
+                                portalSelector={portalSelector}
+                                interactive={isRunning ? false : editInteractivity}
+                                clickThreshold={CLICK_THRESHOLD}
+                                moveThreshold={CLICK_THRESHOLD}
+                            >
+                                {!isRunning && <Selection wrapper={false} frames={FRAMES} allowTranslate={ALLOW_TRANSLATE} />}
+                                <SurfaceDefsHost surfaceDefs={surfaceDefs} />
+                                <DerivedPorts />
+                                {!isRunning && <GroupFrames />}
+                                {!isRunning && <SelectionHandles />}
+                                {!isRunning && <HoverFrame />}
+                                {!isRunning && preferences.snaplines && <Snaplines usePaperGrid canSnap={canSnap} />}
+                                {isRunning ? <RunMode /> : <PlantControls isInert />}
+                            </Paper>
+                            <FitView version={diagramVersion} isRunning={isRunning} isScreenShown={isScreenShown} />
+                            {!isRunning && <CellMenu />}
+                            {!isRunning && <KeyboardShortcuts />}
+                            {!isRunning && <EditInteractions />}
+                        </PaperScroller>
+                        {hasMinimap && !isRunning && (
+                            <div className="scada-minimap absolute right-4 bottom-4 z-20 overflow-hidden rounded-lg border border-rule shadow-[var(--shadow-panel)]">
+                                <Navigator paper={PAPER_ID} elementStyle={MINIMAP_STYLE} linkStyle={MINIMAP_LINK_STYLE} options={MINIMAP_OPTIONS} className="h-[150px] w-[220px]" aria-label="Minimap" />
+                            </div>
+                        )}
                     </div>
-                )}
-            </div>
+                </HoveredCellProvider>
+            </LockedCellsContext>
         </SurfaceDefsContext>
     );
 }

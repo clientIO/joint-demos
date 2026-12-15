@@ -153,6 +153,7 @@ export const CLEAT_PATTERN = [3, 13] as const;
 const PIPE_LINE = 10;
 const PIPE_FLOW = 3;
 const WIRE_LINE = 3;
+const SIGNAL_LINE = 1.5;
 const ARROW_LINE = 2;
 const BELT_WIDTH = 14;
 const BELT_OUTLINE_WIDTH = 20;
@@ -198,6 +199,32 @@ const wrapper = (width: number) => ({ ...NO_THEME_CLASS, connection: true, fill:
 
 const path = (selector: string) => ({ tagName: 'path', selector });
 
+/** The part of the markup the editor renders into (see `ConnectionFrame`): the first one, behind the line. */
+export const FRAME_SELECTOR = 'frame';
+const FRAME = { tagName: 'g', selector: FRAME_SELECTOR };
+
+/** The part of the markup that is the line of the connection: a press on it adds a bend. */
+export const lineSelectorOf = (kind: ConnectionKind): string => (kind === 'Conveyor' ? 'belt' : 'line');
+
+/** How wide the connection is drawn, its outline included: a CSS length (a pipe's outline is of the diagram's style). */
+export function connectionWidthOf({ kind, style }: ConnectionData): string {
+    switch (kind) {
+        case 'Pipe': {
+            const outlineWidth = style?.outlineWidth === 'thin' ? 1 : style?.outlineWidth === 'thick' ? 3 : style?.outlineWidth === 'normal' ? 2 : undefined;
+            // Its line and a border on each side as wide as the outlines of the shapes.
+            return `calc(${scaled(PIPE_LINE, style)}px + 2 * ${outlineWidth === undefined ? 'var(--style-outline-px, 2px)' : `${outlineWidth}px`})`;
+        }
+        case 'Wire':
+            return `${scaled(WIRE_LINE, style)}px`;
+        case 'SignalLine':
+            return `${SIGNAL_LINE}px`;
+        case 'Arrow':
+            return `${scaled(ARROW_LINE, style)}px`;
+        case 'Conveyor':
+            return `${BELT_OUTLINE_WIDTH}px`;
+    }
+}
+
 /** The look of the connection: its markup, attributes, router and connector, from its data. */
 export function connectionLookOf(data: ConnectionData): Pick<LinkRecord, 'markup' | 'attrs' | 'router' | 'connector'> {
     const spec = CONNECTIONS[data.kind];
@@ -206,24 +233,21 @@ export function connectionLookOf(data: ConnectionData): Pick<LinkRecord, 'markup
     const flowing = data.flowing === true ? ' is-flowing' : '';
     switch (data.kind) {
         case 'Pipe': {
-            const line = scaled(PIPE_LINE, style);
-            const outlineWidth = style?.outlineWidth === 'thin' ? 1 : style?.outlineWidth === 'thick' ? 3 : style?.outlineWidth === 'normal' ? 2 : undefined;
             return {
                 ...route,
-                markup: [path('wrapper'), path('outline'), path('line'), path('flow')],
+                markup: [FRAME, path('wrapper'), path('outline'), path('line'), path('flow')],
                 attrs: {
                     wrapper: wrapper(40),
                     outline: {
                         connection: true,
                         fill: 'none',
                         stroke: style?.outline || PIPE_OUTLINE,
-                        // Its line and a border on each side as wide as the outlines of the shapes (of the diagram's style).
-                        style: { strokeWidth: `calc(${line}px + 2 * ${outlineWidth === undefined ? 'var(--style-outline-px, 2px)' : `${outlineWidth}px`})` },
+                        style: { strokeWidth: connectionWidthOf(data) },
                         strokeLinejoin: 'round',
                         // Reaching under the element it connects to: no gap at a slanted or round side.
                         strokeLinecap: 'square',
                     },
-                    line: { ...NO_THEME_CLASS, connection: true, fill: 'none', stroke: style?.color || PIPE_COLOR, strokeWidth: line, strokeLinejoin: 'round', strokeLinecap: 'square' },
+                    line: { ...NO_THEME_CLASS, connection: true, fill: 'none', stroke: style?.color || PIPE_COLOR, strokeWidth: scaled(PIPE_LINE, style), strokeLinejoin: 'round', strokeLinecap: 'square' },
                     // The dashes of the flowing liquid: shown and moving in run mode while it flows.
                     flow: { connection: true, fill: 'none', class: `scada-flow${flowing}`, stroke: '#ffffff', strokeWidth: scaled(PIPE_FLOW, style), strokeDasharray: '6 18', strokeLinecap: 'round', pointerEvents: 'none' },
                 },
@@ -232,7 +256,7 @@ export function connectionLookOf(data: ConnectionData): Pick<LinkRecord, 'markup
         case 'Wire':
             return {
                 ...route,
-                markup: [path('wrapper'), path('line')],
+                markup: [FRAME, path('wrapper'), path('line')],
                 attrs: {
                     wrapper: wrapper(20),
                     line: { connection: true, fill: 'none', class: `scada-wire${data.flowing === true ? ' is-live' : ''}`, stroke: style?.color || 'var(--shape-wire)', strokeWidth: scaled(WIRE_LINE, style), strokeLinejoin: 'round', strokeLinecap: 'round', pointerEvents: 'none' },
@@ -241,10 +265,10 @@ export function connectionLookOf(data: ConnectionData): Pick<LinkRecord, 'markup
         case 'SignalLine':
             return {
                 ...route,
-                markup: [path('wrapper'), path('line')],
+                markup: [FRAME, path('wrapper'), path('line')],
                 attrs: {
                     wrapper: wrapper(20),
-                    line: { ...NO_THEME_CLASS, connection: true, fill: 'none', stroke: style?.color || 'var(--shape-signal-line)', strokeWidth: 1.5, strokeDasharray: '4 3', pointerEvents: 'none' },
+                    line: { ...NO_THEME_CLASS, connection: true, fill: 'none', stroke: style?.color || 'var(--shape-signal-line)', strokeWidth: SIGNAL_LINE, strokeDasharray: '4 3', pointerEvents: 'none' },
                 },
             };
         case 'Arrow': {
@@ -258,7 +282,7 @@ export function connectionLookOf(data: ConnectionData): Pick<LinkRecord, 'markup
             };
             return {
                 ...route,
-                markup: [path('wrapper'), path('line')],
+                markup: [FRAME, path('wrapper'), path('line')],
                 attrs: {
                     wrapper: wrapper(20),
                     line: {
@@ -280,7 +304,7 @@ export function connectionLookOf(data: ConnectionData): Pick<LinkRecord, 'markup
             const isRunning = data.plant?.power ? ' is-running' : '';
             return {
                 ...route,
-                markup: [path('wrapper'), path('outline'), path('belt'), path('cleats')],
+                markup: [FRAME, path('wrapper'), path('outline'), path('belt'), path('cleats')],
                 attrs: {
                     wrapper: wrapper(40),
                     outline: { connection: true, fill: 'none', stroke: style?.outline || 'var(--shape-belt-outline)', strokeWidth: BELT_OUTLINE_WIDTH, strokeLinejoin: 'round', strokeLinecap: 'square' },

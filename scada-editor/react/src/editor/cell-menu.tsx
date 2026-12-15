@@ -7,6 +7,7 @@ import { specOf } from '../shapes/registry';
 import { MODIFIER_KEY, SHIFT_KEY } from '../ui/keys';
 import { useEscapeLayer } from './escape-layers';
 import { clickTarget } from './group-levels';
+import { isLocked } from './locks';
 import { PAPER_ID } from './paper-id';
 import { dataOfCell, layerOfCell, useEditorActions } from './use-editor-actions';
 
@@ -111,16 +112,16 @@ function useMenus() {
             ...(down ? [{ label: `Move to ${LAYER_NAMES[down]}`, hint: 'the layer below', run: () => actions.moveToLayer(down, false) }] : []),
             ...(isLink ? [] : [
                 { label: 'Disconnect', hint: ends > 0 ? `${ends} ${ends === 1 ? 'connection' : 'connections'}` : undefined, isDisabled: ends === 0, isSeparated: true, run: actions.disconnect },
-                { label: 'Lock', isSeparated: true, run: actions.lock },
+                { label: 'Lock', isDisabled: actions.lockable().length === 0, isSeparated: true, run: actions.lock },
             ]),
             { label: 'Delete', hint: 'Del', isSeparated: isLink, run: actions.remove },
         ];
     };
 
     const blankMenu = (point: Point): MenuItem[] => {
-        const isLocked = (cell: dia.Cell) => dataOfCell(cell)?.locked === true;
-        const locked = graph.findElementsAtPoint(point).filter(isLocked).at(-1);
-        const lockedAll = graph.getElements().filter(isLocked);
+        const locked = actions.lockedAt(point);
+        // Locked themselves (a group for its members).
+        const lockedAll = graph.getElements().filter((element) => dataOfCell(element)?.locked === true);
         const cells = graph.getCells().filter((cell) => !isLocked(cell));
         return [
             ...(locked ? [{ label: 'Unlock', hint: hintOf(locked), run: () => actions.unlock([locked.id]) }] : []),

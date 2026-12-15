@@ -4,7 +4,7 @@ import { PAPER_ID } from './paper-id';
 
 /*
  * The diagram as an image (WebP): the screen only when there is one, else all of it; on the canvas of the current
- * color scheme - its color, its gradient - without the editor's frame of the screen.
+ * color scheme - its color, its gradient - without what the editor draws on it.
  */
 
 // The exported image's file name (the extension is the type's).
@@ -64,8 +64,9 @@ export function useExportImage(): () => void {
         quality: IMAGE_QUALITY,
         ...(screenBox ? { area: { x, y, width, height } } : { padding: IMAGE_PADDING }),
         beforeSerialize: (svg, paper) => {
-            // The editor's frame of the screen is not a part of the picture.
-            svg.querySelectorAll('.scada-screen').forEach((node) => node.remove());
+            // What the editor draws is not a part of the picture: the frame of the screen, the outlines and the
+            // handles of the connections.
+            svg.querySelectorAll('.scada-screen, .scada-connection-frame, .joint-tools').forEach((node) => node.remove());
             drawCanvas(svg, paper.el);
         },
     });
