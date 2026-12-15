@@ -29,7 +29,12 @@ export function seriesOf(tag: string): string | null {
 /** A new element of the kind, with its defaults, at its size; its ID when it gets one. */
 export function createShape(
     spec: ShapeSpec,
-    options: { readonly id?: CellId; readonly position?: { readonly x: number; readonly y: number }; readonly tag?: string; readonly data?: Partial<ShapeData> } = {},
+    options: {
+        readonly id?: CellId;
+        readonly position?: { readonly x: number; readonly y: number };
+        readonly tag?: string;
+        readonly data?: Partial<ShapeData>;
+    } = {},
 ): ElementRecord<ShapeData> {
     const data: ShapeData = {
         ...spec.defaults,

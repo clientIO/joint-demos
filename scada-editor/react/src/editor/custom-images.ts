@@ -31,8 +31,8 @@ export function imageShapeOf(imageId: string, image: ImageEntry): ElementRecord<
     const areaScale = IMAGE_SIZE / Math.sqrt(image.width * image.height);
     const scale = Math.min(areaScale, IMAGE_MAX_SIDE / Math.max(image.width, image.height));
     const step = (value: number) => Math.max(IMAGE_SIZE_STEP, Math.round((value * scale) / IMAGE_SIZE_STEP) * IMAGE_SIZE_STEP);
-    const record = createShape(CUSTOM_IMAGE, { data: { imageId, label: { text: image.name, position: 'bottom' } } });
-    return { ...record, size: { width: step(image.width), height: step(image.height) } };
+    const record = createShape(CUSTOM_IMAGE, { data: { imageId, label: { text: image.name, position: 'bottom' }}});
+    return { ...record, size: { width: step(image.width), height: step(image.height) }};
 }
 
 /** A file name without its extension. */

@@ -163,8 +163,8 @@ function elementOfModel(model: Json, spec: ShapeSpec, id: string): ElementRecord
         ...defaults,
         ...own,
         kind: spec.kind,
-        ...(defaults.label || ownLabel ? { label: { ...defaults.label, ...ownLabel } } : {}),
-        ...(defaults.plant || ownPlant ? { plant: { ...defaults.plant, ...ownPlant } } : {}),
+        ...(defaults.label || ownLabel ? { label: { ...defaults.label, ...ownLabel }} : {}),
+        ...(defaults.plant || ownPlant ? { plant: { ...defaults.plant, ...ownPlant }} : {}),
     };
     const size = sizeOfModel(model, spec);
     return {
@@ -217,7 +217,7 @@ export function withUniqueTags<T extends { readonly data?: ShapeData }>(cells: r
         const free = nextTag(seriesOf(tag) ?? 'ID', used);
         used.add(free);
         seen.add(free);
-        return { ...cell, data: { ...cell.data, tag: free } };
+        return { ...cell, data: { ...cell.data, tag: free }};
     });
 }
 

@@ -54,7 +54,7 @@ describe('log', () => {
     });
 
     it('grays the cells the filter leaves out and, if asked, the cells without an ID', () => {
-        const cells = [element('P-101', 'Pump'), element('GRP-101', 'Group'), element('FM-101', 'FlowMeter'), { ...element('x', 'Label'), data: { kind: 'Label' } }];
+        const cells = [element('P-101', 'Pump'), element('GRP-101', 'Group'), element('FM-101', 'FlowMeter'), { ...element('x', 'Label'), data: { kind: 'Label' }}];
         const words = filterWordsOf('p101');
         const kept = keptCellsOf(cells, [entry(1, 'update', 'FM-101')], words);
         expect([...kept].sort()).toEqual(['FM-101', 'P-101']);

@@ -33,7 +33,7 @@ class Bends extends linkTools.Vertices {
 export function connectionTools(selector: string): dia.ToolView[] {
     return [
         // On the line itself: no path of the tool over it.
-        new Bends({ handleClass: BendDot, vertexAdding: { interactiveLinkNode: selector } }),
+        new Bends({ handleClass: BendDot, vertexAdding: { interactiveLinkNode: selector }}),
         new SourceDot(),
         new TargetDot(),
     ];

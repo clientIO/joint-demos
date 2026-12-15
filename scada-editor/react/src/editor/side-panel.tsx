@@ -144,7 +144,7 @@ function ImagePreviewPanel({ imageKey, imageId }: { readonly imageKey: string; r
     const rename = (text: string) => {
         const name = text.trim();
         if (name && name !== image.name) {
-            updateMeta((previous) => ({ ...previous, images: { ...previous.images, [imageId]: { ...image, name } } }));
+            updateMeta((previous) => ({ ...previous, images: { ...previous.images, [imageId]: { ...image, name }}}));
         }
     };
     /**

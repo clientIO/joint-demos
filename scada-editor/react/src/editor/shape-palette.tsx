@@ -272,7 +272,7 @@ function PaletteSection({ title, icon, items, previewed, onPreview, action }: Se
 function UploadImages() {
     const { updateMeta } = useDiagramMeta();
     const input = useRef<HTMLInputElement>(null);
-    const upload = async (files: readonly File[]) => {
+    const upload = async(files: readonly File[]) => {
         const images = (await Promise.all(files.map(readImageFile))).filter((image): image is ImageEntry => image !== null);
         if (images.length === 0) {
             return;

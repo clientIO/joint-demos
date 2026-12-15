@@ -52,6 +52,6 @@ export function flowWrites(cells: readonly PlantCell[]): CellWrite[] {
         if (flowing === null || (cell.data.flowing === true) === flowing) {
             return [];
         }
-        return [{ id: cell.id, data: { ...cell.data, flowing: flowing ? true : undefined } }];
+        return [{ id: cell.id, data: { ...cell.data, flowing: flowing ? true : undefined }}];
     });
 }

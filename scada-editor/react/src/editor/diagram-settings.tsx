@@ -29,7 +29,7 @@ export function DiagramSettings({ onClose }: { readonly onClose: () => void }) {
     const { style } = meta;
     const setStyle = <K extends keyof DiagramStyle>(key: K, value: DiagramStyle[K]) => updateMeta((previous) => {
         const rest = withoutKey(previous.style, key);
-        return { ...previous, style: value === undefined ? rest : { ...rest, [key]: value } };
+        return { ...previous, style: value === undefined ? rest : { ...rest, [key]: value }};
     });
     const resizeScreen = (size: { readonly width?: number; readonly height?: number }) => {
         if (typeof screenId !== 'string') {

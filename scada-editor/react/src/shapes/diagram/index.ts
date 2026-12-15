@@ -54,7 +54,7 @@ export const CUSTOM_IMAGE = defineShape({
     group: 'Background',
     description: 'An image of your own: its opacity is in the inspector.',
     size: { width: 100, height: 100 },
-    defaults: { label: { text: 'Image', position: 'bottom' } },
+    defaults: { label: { text: 'Image', position: 'bottom' }},
     Drawing: CustomImageDrawing,
     resizable: { minWidth: IMAGE_MIN_SIZE, minHeight: IMAGE_MIN_SIZE },
     tagPrefix: 'IMG',

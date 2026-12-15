@@ -168,7 +168,8 @@ const GENERATORS: Readonly<Record<string, Generator>> = {
     Thermometer: drifting(50, 4),
     PressureGauge: drifting(50, 8),
     // The feed pumps push the water.
-    FlowMeter: (cell, context) => roundTo(Math.max(0, follow(context.random, Number(valueOf(cell)), withPumps(context, PUMP_FLOW), 0.5)), 10),
+    FlowMeter: (cell, context) =>
+        roundTo(Math.max(0, follow(context.random, Number(valueOf(cell)), withPumps(context, PUMP_FLOW), 0.5)), 10),
     Display: (cell, { random }) => {
         const unit = attributeOf(cell, 'unit');
         const { step, min, max } = (typeof unit === 'string' && Object.hasOwn(DISPLAY_RANGES, unit) ? DISPLAY_RANGES[unit] : undefined) ?? DISPLAY_RANGES.bar;
@@ -210,7 +211,8 @@ const GENERATORS: Readonly<Record<string, Generator>> = {
     // The charge of a battery bank, the fuel of a day tank
     BatteryBank: drifting(80, 3, 20, 100),
     FuelTank: drifting(70, 3, 10, 100),
-    ElectricMeter: (cell, { random }) => (cell.data.energized === true ? roundTo(drift(random, Number(valueOf(cell) ?? 230), 1.5, 225, 235), 10) : 0),
+    ElectricMeter: (cell, { random }) =>
+        (cell.data.energized === true ? roundTo(drift(random, Number(valueOf(cell) ?? 230), 1.5, 225, 235), 10) : 0),
     // The alarm follows the pressure.
     Beacon: (_cell, context) => highestPressure(context) > HIGH_PRESSURE,
 };
@@ -325,7 +327,8 @@ const CHART_GENERATORS: Readonly<Record<string, ChartGenerator>> = {
             if (tick % BAR_PERIOD !== 0) {
                 return null;
             }
-            return { values: [...values.slice(1), driftOnScale(context.random, values[values.length - 1] ?? (min + max) / 2, min, max, 0.08)] };
+            const last = values[values.length - 1] ?? (min + max) / 2;
+            return { values: [...values.slice(1), driftOnScale(context.random, last, min, max, 0.08)] };
         }
         const sum = (periodFlows.get(chart.id) ?? 0) + steamFlow(context);
         if (tick % BAR_PERIOD !== 0) {
@@ -377,7 +380,9 @@ const CHART_GENERATORS: Readonly<Record<string, ChartGenerator>> = {
 export function chartUpdates(context: MockContext, tick: number, periodFlows: PeriodFlows): ValuesUpdate[] {
     return context.cells.flatMap((cell) => {
         const generator = CHART_GENERATORS[cell.data.kind];
-        const changes = tagOf(cell.data) && Object.hasOwn(CHART_GENERATORS, cell.data.kind) ? generator(cell, context, tick, periodFlows) : null;
+        const changes = tagOf(cell.data) && Object.hasOwn(CHART_GENERATORS, cell.data.kind)
+            ? generator(cell, context, tick, periodFlows)
+            : null;
         return changes ? [{ id: cell.id, changes }] : [];
     });
 }
@@ -388,7 +393,8 @@ export function chartUpdates(context: MockContext, tick: number, periodFlows: Pe
  */
 export function randomUpdate(context: MockContext): PlantUpdate | ValuesUpdate | null {
     // The equipment (a conveyor: a link too) and the tables
-    const cells = context.cells.filter((cell) => tagOf(cell.data) && (Object.hasOwn(GENERATORS, cell.data.kind) || cell.data.kind === TABLE));
+    const cells = context.cells.filter((cell) =>
+        tagOf(cell.data) && (Object.hasOwn(GENERATORS, cell.data.kind) || cell.data.kind === TABLE));
     if (cells.length === 0) {
         return null;
     }
@@ -416,7 +422,7 @@ export interface CellWrite {
 
 /** The data of the cell with the plant values changed (an array replaced, not merged into the one before). */
 export function withPlantValues(data: ShapeData, changes: PlantValues): ShapeData {
-    return { ...data, plant: { ...data.plant, ...changes } };
+    return { ...data, plant: { ...data.plant, ...changes }};
 }
 
 /**
@@ -478,7 +484,9 @@ export function readoutStates(context: MockContext, runningValues: RunningValues
         }
         const state = running ? 'on' : 'off';
         const next = numbers.map((row) => row.map((value, column) => (kinds[column] === 'state' && value !== 'alarm' ? state : value)));
-        return JSON.stringify(next) === JSON.stringify(values) ? [] : [{ id: table.id, data: withPlantValues(table.data, { values: next }) }];
+        return JSON.stringify(next) === JSON.stringify(values)
+            ? []
+            : [{ id: table.id, data: withPlantValues(table.data, { values: next }) }];
     });
 }
 
@@ -490,7 +498,7 @@ export function energizedWrites(cells: readonly PlantCell[]): CellWrite[] {
         if ((cell.data.energized === true) === value) {
             return [];
         }
-        return [{ id: cell.id, data: { ...cell.data, energized: value ? true : undefined } }];
+        return [{ id: cell.id, data: { ...cell.data, energized: value ? true : undefined }}];
     });
 }
 

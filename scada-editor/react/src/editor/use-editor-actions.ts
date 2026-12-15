@@ -158,7 +158,12 @@ export function useEditorActions() {
             return;
         }
         const first = halfOf(link, data, { source: link.source(), target: at.split, vertices: at.vertices.filter(at.isBefore) });
-        const second = halfOf(link, data, { source: at.split, target: link.target(), vertices: at.vertices.filter((vertex) => !at.isBefore(vertex)), tag: secondTagOf(data) });
+        const second = halfOf(link, data, {
+            source: at.split,
+            target: link.target(),
+            vertices: at.vertices.filter((vertex) => !at.isBefore(vertex)),
+            tag: secondTagOf(data),
+        });
         // Not selected while it is replaced: the handles of the selection would hold a cell that is gone.
         selectCells([]);
         transaction(() => {
@@ -185,13 +190,21 @@ export function useEditorActions() {
         const parent = link.parent();
         // In the group the pipe is in.
         const join = {
-            ...createShape(joinSpec, { id: joinId, position: { x: at.split.x - joinSpec.size.width / 2, y: at.split.y - joinSpec.size.height / 2 } }),
+            ...createShape(joinSpec, {
+                id: joinId,
+                position: { x: at.split.x - joinSpec.size.width / 2, y: at.split.y - joinSpec.size.height / 2 },
+            }),
             ...(parent ? { parent } : {}),
         };
-        const end = (side: string): LinkEnd => ({ id: joinId, anchor: { name: side, args: { useModelGeometry: true, rotate: true } }, connectionPoint: { name: 'anchor' } });
+        const end = (side: string): LinkEnd => ({ id: joinId, anchor: { name: side, args: { useModelGeometry: true, rotate: true }}, connectionPoint: { name: 'anchor' }});
         const back = sideOfDirection({ x: -at.direction.x, y: -at.direction.y });
         const first = halfOf(link, data, { source: link.source(), target: end(back), vertices: at.vertices.filter(at.isBefore) });
-        const second = halfOf(link, data, { source: end(sideOfDirection(at.direction)), target: link.target(), vertices: at.vertices.filter((vertex) => !at.isBefore(vertex)), tag: secondTagOf(data) });
+        const second = halfOf(link, data, {
+            source: end(sideOfDirection(at.direction)),
+            target: link.target(),
+            vertices: at.vertices.filter((vertex) => !at.isBefore(vertex)),
+            tag: secondTagOf(data),
+        });
         selectCells([]);
         transaction(() => {
             setCell(join);
@@ -225,12 +238,12 @@ export function useEditorActions() {
             for (const [link, end] of ends) {
                 const view = paper.findViewByModel(link);
                 const point = view instanceof dia.LinkView ? (end === 'source' ? view.sourcePoint : view.targetPoint) : link.getSourcePoint();
-                setCell(link.id, (previous) => ({ ...previous, [end]: { x: point.x, y: point.y } }));
+                setCell(link.id, (previous) => ({ ...previous, [end]: { x: point.x, y: point.y }}));
             }
             for (const cell of selected()) {
                 if (cell.isElement() && !cell.getAncestors().some((group) => collection.has(group))) {
                     const { x, y } = cell.position();
-                    setCell(cell.id, (previous) => ({ ...previous, position: { x: x + DISCONNECT_SHIFT, y: y + DISCONNECT_SHIFT } }));
+                    setCell(cell.id, (previous) => ({ ...previous, position: { x: x + DISCONNECT_SHIFT, y: y + DISCONNECT_SHIFT }}));
                 }
             }
         }, { name: 'disconnect' });

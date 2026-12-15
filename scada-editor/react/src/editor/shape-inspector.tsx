@@ -99,8 +99,8 @@ function useWrite(cells: readonly Inspected[]) {
         const style: CellStyle = value === undefined ? rest : { ...rest, [key]: value };
         return { ...data, style };
     });
-    const writePlant = (patch: Partial<PlantValues>) => writeData((data) => ({ ...data, plant: { ...data.plant, ...patch } }));
-    const writeLabel = (patch: Partial<ShapeLabel>) => writeData((data) => ({ ...data, label: { ...data.label, ...patch } }));
+    const writePlant = (patch: Partial<PlantValues>) => writeData((data) => ({ ...data, plant: { ...data.plant, ...patch }}));
+    const writeLabel = (patch: Partial<ShapeLabel>) => writeData((data) => ({ ...data, label: { ...data.label, ...patch }}));
     const writeLayer = (layer: Layer) => transaction(() => {
         for (const cell of cells) {
             setCell(cell.id, (previous) => ({ ...previous, layer }));
@@ -229,13 +229,13 @@ function ElementFields({ cell }: { readonly cell: Inspected }) {
                 <FieldGroup title="Thresholds">
                     {data.kind === 'LineChart' ? (
                         <>
-                            <NumberField label="Low (warn below)" value={plant.thresholds.low} onCommit={(low) => writePlant({ thresholds: { ...plant.thresholds, low } })} />
-                            <NumberField label="High (warn above)" value={plant.thresholds.high} onCommit={(high) => writePlant({ thresholds: { ...plant.thresholds, high } })} />
+                            <NumberField label="Low (warn below)" value={plant.thresholds.low} onCommit={(low) => writePlant({ thresholds: { ...plant.thresholds, low }})} />
+                            <NumberField label="High (warn above)" value={plant.thresholds.high} onCommit={(high) => writePlant({ thresholds: { ...plant.thresholds, high }})} />
                         </>
                     ) : (
                         <>
-                            <RangeField label="Low (warn below)" value={plant.thresholds.low ?? 0} min={0} max={100} step={1} unit="%" onCommit={(low) => writePlant({ thresholds: { ...plant.thresholds, low } })} />
-                            <RangeField label="High (warn above)" value={plant.thresholds.high ?? 100} min={0} max={100} step={1} unit="%" onCommit={(high) => writePlant({ thresholds: { ...plant.thresholds, high } })} />
+                            <RangeField label="Low (warn below)" value={plant.thresholds.low ?? 0} min={0} max={100} step={1} unit="%" onCommit={(low) => writePlant({ thresholds: { ...plant.thresholds, low }})} />
+                            <RangeField label="High (warn above)" value={plant.thresholds.high ?? 100} min={0} max={100} step={1} unit="%" onCommit={(high) => writePlant({ thresholds: { ...plant.thresholds, high }})} />
                         </>
                     )}
                 </FieldGroup>

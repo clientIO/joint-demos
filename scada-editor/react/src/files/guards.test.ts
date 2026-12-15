@@ -33,7 +33,7 @@ describe('the guards of a file', () => {
         expect(imageOf('a', { href: 'https://example.com/x.png', width: 10, height: 10 })).toBeUndefined();
         expect(imageOf('a', { href: 'data:text/html;base64,AAAA', width: 10, height: 10 })).toBeUndefined();
         expect(imageOf('a', { href: png, width: 0, height: 10 })).toBeUndefined();
-        expect(Object.keys(imagesOf({ good: { href: png, width: 1, height: 1 }, bad: { href: 'javascript:alert(1)', width: 1, height: 1 } }))).toEqual(['good']);
+        expect(Object.keys(imagesOf({ good: { href: png, width: 1, height: 1 }, bad: { href: 'javascript:alert(1)', width: 1, height: 1 }}))).toEqual(['good']);
     });
 
     it('reads the numbers, favorites and animation level of a file', () => {

@@ -161,7 +161,7 @@ export function FindPanel({ isRunning, focusRequest, onClose, className }: FindP
             return;
         }
         const { x, y } = bbox.center();
-        paperScroller.center(x, y, { animation: { duration: SCROLL_DURATION } });
+        paperScroller.center(x, y, { animation: { duration: SCROLL_DURATION }});
     };
 
     /** The marked rows shown on the diagram: the one clicked (or moved to) in view, all of them centered when picked. */

@@ -41,7 +41,7 @@ export const connectionStrategy: ConnectionStrategy = ({ end, model, dropPoint, 
     if (kind === 'Arrow' || kind === 'Conveyor') {
         const x = kind === 'Arrow' ? clamp(local.x, width) : local.x;
         const y = kind === 'Arrow' ? clamp(local.y, height) : local.y;
-        return { ...end, anchor: { name: 'topLeft', args: { dx: percent(x, width), dy: percent(y, height), rotate: true, useModelGeometry: true } } };
+        return { ...end, anchor: { name: 'topLeft', args: { dx: percent(x, width), dy: percent(y, height), rotate: true, useModelGeometry: true }}};
     }
     if (end.port !== undefined) {
         // The paper's default anchor: the center of the port.
@@ -56,7 +56,7 @@ export const connectionStrategy: ConnectionStrategy = ({ end, model, dropPoint, 
     const x = isVertical ? (nearest === 0 ? 0 : width) : isMiddles ? width / 2 : clamp(snap(local.x), width);
     const y = isVertical ? (isMiddles ? height / 2 : clamp(snap(local.y), height)) : nearest === 2 ? 0 : height;
     // Relative to the size, kept on the grid when the element is resized (see `gridSide`).
-    return { ...end, anchor: { name: 'gridSide', args: { dx: percent(x, width), dy: percent(y, height), rotate: true, useModelGeometry: true } } };
+    return { ...end, anchor: { name: 'gridSide', args: { dx: percent(x, width), dy: percent(y, height), rotate: true, useModelGeometry: true }}};
 };
 
 // The shapes nothing connects to: the background ones.

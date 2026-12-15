@@ -8,11 +8,11 @@ import { lockedIdsOf } from './locks';
 import { connectedPortsOf } from './selectors';
 
 const cells = [
-    { id: 'g', type: 'element', data: { kind: 'Group' } },
-    { id: 'a', type: 'element', parent: 'g', data: { kind: 'Pump' } },
-    { id: 'b', type: 'element', parent: 'g', data: { kind: 'Pump' } },
-    { id: 'l', type: 'link', parent: 'g', source: { id: 'a', port: 'out' }, target: { id: 'bus', port: 'top4' }, data: { kind: 'Pipe' } },
-    { id: 'm', type: 'link', source: { id: 'bus', port: 'bottom2' }, target: { x: 0, y: 0 }, data: { kind: 'Wire' } },
+    { id: 'g', type: 'element', data: { kind: 'Group' }},
+    { id: 'a', type: 'element', parent: 'g', data: { kind: 'Pump' }},
+    { id: 'b', type: 'element', parent: 'g', data: { kind: 'Pump' }},
+    { id: 'l', type: 'link', parent: 'g', source: { id: 'a', port: 'out' }, target: { id: 'bus', port: 'top4' }, data: { kind: 'Pipe' }},
+    { id: 'm', type: 'link', source: { id: 'bus', port: 'bottom2' }, target: { x: 0, y: 0 }, data: { kind: 'Wire' }},
 ];
 
 /** Whether a connection of the kind may connect to a new shape of the other kind. */
@@ -44,11 +44,11 @@ describe('the editor', () => {
 
     it('locks the members of a locked group, at any depth', () => {
         const nested = [
-            { id: 'pump', parent: 'inner', data: { kind: 'Pump' } },
-            { id: 'inner', parent: 'outer', data: { kind: 'Group' } },
-            { id: 'outer', data: { kind: 'Group', locked: true } },
-            { id: 'image', data: { kind: 'CustomImage', locked: true } },
-            { id: 'free', data: { kind: 'Pump' } },
+            { id: 'pump', parent: 'inner', data: { kind: 'Pump' }},
+            { id: 'inner', parent: 'outer', data: { kind: 'Group' }},
+            { id: 'outer', data: { kind: 'Group', locked: true }},
+            { id: 'image', data: { kind: 'CustomImage', locked: true }},
+            { id: 'free', data: { kind: 'Pump' }},
         ];
         expect([...lockedIdsOf(nested)].sort()).toEqual(['image', 'inner', 'outer', 'pump']);
         expect(lockedIdsOf(cells)).toEqual([]);

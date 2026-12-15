@@ -221,7 +221,7 @@ function Editor({ isRunning, setIsRunning, onScreenShownChange, isDark, onToggle
                 changePanel({ kind: 'settings' });
             }
         },
-        onOpenFile: async (file: File) => {
+        onOpenFile: async(file: File) => {
             try {
                 replaceDiagram(diagramOfFile(JSON.parse(await file.text())), 'Open a diagram?');
             } catch (error) {

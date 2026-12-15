@@ -29,7 +29,7 @@ describe('the diagram file', () => {
     });
 
     it('refuses a file without cells before anything changes', () => {
-        expect(() => diagramOfFile({ images: {} })).toThrow('no cells');
+        expect(() => diagramOfFile({ images: {}})).toThrow('no cells');
     });
 
     const pump = (id: string, extra: Record<string, unknown> = {}) => ({ id, type: 'Pump', position: { x: 0, y: 0 }, ...extra });
@@ -37,7 +37,7 @@ describe('the diagram file', () => {
 
     it.each([
         ['a cell of a kind it does not know', { cells: [pump('a'), { id: 'b', type: 'Spaceship' }] }, 'Spaceship'],
-        ['a cell without an id', { cells: [pump('a'), { type: 'Pump', position: { x: 0, y: 0 } }] }, 'no id'],
+        ['a cell without an id', { cells: [pump('a'), { type: 'Pump', position: { x: 0, y: 0 }}] }, 'no id'],
         ['two cells of one id', { cells: [pump('a'), pump('a')] }, 'two cells'],
         ['a link to a cell it does not have', { cells: [pump('a'), pipe('l', { id: 'a', port: 'out' }, { id: 'nope' })] }, 'nope'],
         ['a link end that is neither a cell nor a point', { cells: [pump('a'), pipe('l', { id: 'a' }, { x: 'q' })] }, 'neither'],
@@ -72,7 +72,7 @@ describe('the diagram file', () => {
     it('gives a duplicate ID the next free one of its series (the first keeps it)', () => {
         const diagram = diagramOfFile({ cells: [pump('a', { tag: 'P-101' }), pump('b', { tag: 'P-101' }), pump('c', { tag: 'P-102' })] });
         expect(diagram.cells.map((cell) => cell.data?.tag)).toEqual(['P-101', 'P-103', 'P-102']);
-        expect(withUniqueTags([{ data: { kind: 'Pump', tag: 'X' } }, { data: { kind: 'Pump', tag: 'X' } }]).map((cell) => cell.data.tag)).toEqual(['X', 'ID-101']);
+        expect(withUniqueTags([{ data: { kind: 'Pump', tag: 'X' }}, { data: { kind: 'Pump', tag: 'X' }}]).map((cell) => cell.data.tag)).toEqual(['X', 'ID-101']);
     });
 });
 

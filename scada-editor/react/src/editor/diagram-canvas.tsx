@@ -72,7 +72,7 @@ const GRID: PaperProps['drawGrid'] = {
  * a side at the anchor the connection strategy put there; each link has its own router and connector.
  */
 const LINK_DEFAULTS: PaperProps['linkRouting'] = {
-    defaultAnchor: { name: 'center', args: { useModelGeometry: true, rotate: true } },
+    defaultAnchor: { name: 'center', args: { useModelGeometry: true, rotate: true }},
     defaultConnectionPoint: { name: 'anchor' },
 };
 
@@ -82,7 +82,7 @@ const SNAP_LINKS_SELF = { distance: GRID_SIZE };
 
 /** Where a dragged link end would connect: outlined in the color of the selection. */
 const HIGHLIGHTING: PaperProps['highlighting'] = {
-    connecting: { name: 'mask', options: { padding: 3, attrs: { stroke: 'var(--selection)', strokeWidth: 2, strokeLinejoin: 'round' } } },
+    connecting: { name: 'mask', options: { padding: 3, attrs: { stroke: 'var(--selection)', strokeWidth: 2, strokeLinejoin: 'round' }}},
 };
 
 /**
@@ -124,7 +124,7 @@ const canSnap = (view: { readonly model: { get: (key: string) => unknown } }) =>
  * The paper of the minimap takes the default anchors of the canvas, not its anchors: the links at a side anchored by
  * the grid (`gridSide`) need them too.
  */
-const MINIMAP_OPTIONS: NavigatorOptions = { paperOptions: { anchorNamespace: ANCHOR_NAMESPACE } };
+const MINIMAP_OPTIONS: NavigatorOptions = { paperOptions: { anchorNamespace: ANCHOR_NAMESPACE }};
 
 // The elements in the minimap: plain blocks in one tone (in both color schemes).
 const MINIMAP_ELEMENT_FILL = '#a7b0b8';

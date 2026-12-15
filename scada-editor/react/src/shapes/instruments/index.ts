@@ -43,7 +43,7 @@ const PRESSURE_GAUGE = defineShape({
         label: { text: 'Gauge', position: 'bottom' },
         unit: 'bar',
         // The pressure in % of the scale; the warning zones `{ low, high }`
-        plant: { value: 60, thresholds: { ...GAUGE_THRESHOLDS } },
+        plant: { value: 60, thresholds: { ...GAUGE_THRESHOLDS }},
     },
     Drawing: PressureGaugeDrawing,
     resizable: { preserveAspectRatio: true },
@@ -62,7 +62,7 @@ const PANEL = defineShape({
     group: 'Instruments',
     description: 'Shows the level of a tank, in the warning colors below and above the thresholds. Put it on its tank.',
     size: { width: 100, height: 240 },
-    defaults: { plant: { level: 70, thresholds: { ...PANEL_THRESHOLDS } } },
+    defaults: { plant: { level: 70, thresholds: { ...PANEL_THRESHOLDS }}},
     Drawing: PanelDrawing,
     rotatable: false,
     layer: 'instruments',
@@ -79,7 +79,7 @@ const THERMOMETER = defineShape({
     group: 'Instruments',
     description: 'Shows the temperature.',
     size: { width: THERMOMETER_WIDTH, height: 120 },
-    defaults: { label: { text: 'Thermometer', position: 'bottom' }, plant: { value: 60 } },
+    defaults: { label: { text: 'Thermometer', position: 'bottom' }, plant: { value: 60 }},
     Drawing: ThermometerDrawing,
     resizable: { minWidth: THERMOMETER_WIDTH, maxWidth: THERMOMETER_WIDTH },
     rotatable: false,
@@ -99,7 +99,7 @@ const FLOW_METER = defineShape({
     group: 'Instruments',
     description: 'Measures and shows the flow through the line.',
     size: { width: 80, height: 60 },
-    defaults: { label: { text: 'Flow Meter', position: 'bottom' }, unit: 'm³/h', plant: { value: 12.5 } },
+    defaults: { label: { text: 'Flow Meter', position: 'bottom' }, unit: 'm³/h', plant: { value: 12.5 }},
     Drawing: FlowMeterDrawing,
     ports: {
         stubLength: 20,
@@ -121,7 +121,7 @@ const BEACON = defineShape({
     description: 'An alarm light: it pulses while the alarm is on.',
     size: { width: 40, height: 50 },
     // On in the palette
-    defaults: { label: { text: 'Beacon', position: 'bottom' }, plant: { power: 1 } },
+    defaults: { label: { text: 'Beacon', position: 'bottom' }, plant: { power: 1 }},
     Drawing: BeaconDrawing,
     resizable: { preserveAspectRatio: true },
     rotatable: false,
@@ -137,7 +137,7 @@ const DISPLAY = defineShape({
     group: 'Instruments',
     description: 'Shows a value of the plant with its unit.',
     size: { width: 120, height: 60 },
-    defaults: { label: { text: 'Display', position: 'bottom' }, unit: 'bar', plant: { value: 42.7 } },
+    defaults: { label: { text: 'Display', position: 'bottom' }, unit: 'bar', plant: { value: 42.7 }},
     Drawing: DisplayDrawing,
     rotatable: false,
     layer: 'instruments',
@@ -152,7 +152,7 @@ const LABEL = defineShape({
     group: 'Instruments',
     description: 'A text on the diagram: a name of an area, a note.',
     size: { width: 120, height: 40 },
-    defaults: { label: { text: 'Label', size: 20, weight: 600, align: 'middle' } },
+    defaults: { label: { text: 'Label', size: 20, weight: 600, align: 'middle' }},
     Drawing: LabelDrawing,
     layer: 'instruments',
     overflow: { bottom: 0 },
@@ -163,4 +163,13 @@ const LABEL = defineShape({
 });
 
 /** The shapes of the instruments group of the palette (the signal line and the arrow are links). */
-export const INSTRUMENTS_SHAPES: readonly ShapeSpec[] = [INSTRUMENT, PRESSURE_GAUGE, PANEL, THERMOMETER, FLOW_METER, BEACON, DISPLAY, LABEL];
+export const INSTRUMENTS_SHAPES: readonly ShapeSpec[] = [
+    INSTRUMENT,
+    PRESSURE_GAUGE,
+    PANEL,
+    THERMOMETER,
+    FLOW_METER,
+    BEACON,
+    DISPLAY,
+    LABEL,
+];

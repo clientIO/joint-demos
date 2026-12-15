@@ -133,7 +133,7 @@ export const CONNECTIONS: Record<ConnectionKind, ConnectionSpec> = {
         outlineField: { key: 'outline', isPart: true, defaultValue: 'var(--shape-belt-outline)' },
         accentField: { key: 'accent', isPart: true, defaultValue: 'var(--shape-belt-cleat)' },
         lineWidth: null,
-        defaults: { plant: { power: 1 } },
+        defaults: { plant: { power: 1 }},
     },
 };
 
@@ -167,7 +167,7 @@ const ARROWHEADS: Record<Exclude<Arrowhead, 'none'>, Record<string, string | num
 };
 
 // The straight and orthogonal links have rounded corners.
-const ROUNDED_CONNECTOR = { name: 'straight', args: { cornerType: 'cubic', cornerRadius: 20, cornerPreserveAspectRatio: true } } as const;
+const ROUNDED_CONNECTOR = { name: 'straight', args: { cornerType: 'cubic', cornerRadius: 20, cornerPreserveAspectRatio: true }} as const;
 
 /** The router and the connector of a routing (the curve leaves the ends outwards: along the stub). */
 function routeOf(routing: Routing): Pick<LinkRecord, 'router' | 'connector'> {
@@ -175,9 +175,9 @@ function routeOf(routing: Routing): Pick<LinkRecord, 'router' | 'connector'> {
         case 'straight':
             return { router: { name: 'normal' }, connector: ROUNDED_CONNECTOR };
         case 'orthogonal':
-            return { router: { name: 'rightAngle', args: { useVertices: true } }, connector: ROUNDED_CONNECTOR };
+            return { router: { name: 'rightAngle', args: { useVertices: true }}, connector: ROUNDED_CONNECTOR };
         case 'smooth':
-            return { router: { name: 'normal' }, connector: { name: 'curve', args: { sourceDirection: 'outwards', targetDirection: 'outwards' } } };
+            return { router: { name: 'normal' }, connector: { name: 'curve', args: { sourceDirection: 'outwards', targetDirection: 'outwards' }}};
     }
 }
 

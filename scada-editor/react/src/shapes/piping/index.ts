@@ -69,7 +69,7 @@ const MANIFOLD = defineShape({
     group: 'Piping',
     description: 'A distribution header: one inlet, three outlets feeding parallel lines.',
     size: { width: 160, height: 40 },
-    defaults: { label: { text: 'Manifold', position: 'top' } },
+    defaults: { label: { text: 'Manifold', position: 'top' }},
     Drawing: ManifoldDrawing,
     ports: MANIFOLD_PORTS,
     // Its inlet on the other end, its outlets up: its stubs mirrored.
@@ -84,7 +84,7 @@ const Y_STRAINER = defineShape({
     group: 'Piping',
     description: 'Catches the debris in the line before it reaches the pumps and the valves.',
     size: { width: 80, height: 60 },
-    defaults: { label: { text: 'Strainer', position: 'bottom' } },
+    defaults: { label: { text: 'Strainer', position: 'bottom' }},
     Drawing: YStrainerDrawing,
     ports: {
         stubLength: 20,
@@ -107,7 +107,7 @@ const ORIFICE_PLATE = defineShape({
     group: 'Piping',
     description: 'A flow element: the flow is measured from the pressure drop across the plate.',
     size: { width: 40, height: 60 },
-    defaults: { label: { text: 'Orifice', position: 'bottom' } },
+    defaults: { label: { text: 'Orifice', position: 'bottom' }},
     Drawing: OrificePlateDrawing,
     ports: {
         stubLength: 20,
@@ -129,7 +129,7 @@ const ZONE = defineShape({
     group: 'Piping',
     description: 'Where a pipe comes from or goes to outside of the diagram (another plant section, the supply, the drain).',
     size: { width: 100, height: 40 },
-    defaults: { label: { text: 'Zone' } },
+    defaults: { label: { text: 'Zone' }},
     Drawing: ZoneDrawing,
     rotatable: false,
     // Not smaller than its tip takes.

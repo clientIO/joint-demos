@@ -68,7 +68,7 @@ const DIESEL_GENERATOR = defineShape({
     group: 'Electrical',
     description: 'An engine and an alternator on a skid: a source of the power while it runs. The fuel comes in by the pipe on the left.',
     size: { width: 200, height: 100 },
-    defaults: { label: { text: 'Diesel Generator', position: 'bottom' }, plant: { power: 1 } },
+    defaults: { label: { text: 'Diesel Generator', position: 'bottom' }, plant: { power: 1 }},
     Drawing: DieselGeneratorDrawing,
     ports: {
         stubLength: 20,
@@ -89,7 +89,7 @@ const WIND_TURBINE = defineShape({
     group: 'Electrical',
     description: 'A source of the power while it runs: its rotor spins.',
     size: { width: 140, height: 220 },
-    defaults: { label: { text: 'Wind Turbine', position: 'bottom' }, plant: { power: 1 } },
+    defaults: { label: { text: 'Wind Turbine', position: 'bottom' }, plant: { power: 1 }},
     Drawing: WindTurbineDrawing,
     ports: { terminals: [{ id: 'out', side: 'bottom' }] },
     resizable: false,
@@ -107,7 +107,7 @@ const SOLAR_ARRAY = defineShape({
     group: 'Electrical',
     description: 'A source of the power from the sun.',
     size: { width: 180, height: 100 },
-    defaults: { label: { text: 'Solar Array', position: 'bottom' } },
+    defaults: { label: { text: 'Solar Array', position: 'bottom' }},
     Drawing: SolarArrayDrawing,
     ports: { terminals: [{ id: 'out', side: 'right', at: 0.3 }] },
     resizable: { preserveAspectRatio: true },
@@ -124,7 +124,7 @@ const POWER_TRANSFORMER = defineShape({
     description:
         'The tank with its cooling radiators, the oil conservator and the bushings: changes the voltage between its high (left) and low (right) side.',
     size: { width: 160, height: 150 },
-    defaults: { label: { text: 'Power Transformer', position: 'bottom' } },
+    defaults: { label: { text: 'Power Transformer', position: 'bottom' }},
     Drawing: PowerTransformerDrawing,
     ports: {
         terminals: [
@@ -144,7 +144,7 @@ const SWITCHGEAR = defineShape({
     group: 'Electrical',
     description: 'Cabinet panels with the breakers: the power in on the sides, the feeders at the bottom. Its lamps are lit while it is energized.',
     size: { width: 240, height: 150 },
-    defaults: { label: { text: 'Switchgear', position: 'bottom' } },
+    defaults: { label: { text: 'Switchgear', position: 'bottom' }},
     Drawing: SwitchgearDrawing,
     ports: {
         terminals: [
@@ -165,7 +165,7 @@ const MOTOR_CONTROL_CENTER = defineShape({
     group: 'Electrical',
     description: 'A cabinet of the starters of the motors: fed from the left, the motors connected at the bottom. Its lamps are lit while it is energized.',
     size: { width: 120, height: 200 },
-    defaults: { label: { text: 'Motor Control Center', position: 'bottom' } },
+    defaults: { label: { text: 'Motor Control Center', position: 'bottom' }},
     Drawing: MotorControlCenterDrawing,
     ports: {
         terminals: [
@@ -187,7 +187,7 @@ const BATTERY_BANK = defineShape({
     group: 'Electrical',
     description: 'A storage of the energy (a UPS): a source of the power, its charge on the gauge.',
     size: { width: 160, height: 100 },
-    defaults: { label: { text: 'Battery Bank', position: 'bottom' }, plant: { level: 80 } },
+    defaults: { label: { text: 'Battery Bank', position: 'bottom' }, plant: { level: 80 }},
     Drawing: BatteryBankDrawing,
     ports: { terminals: [{ id: 'out', side: 'right', at: 0.4 }] },
     resizable: { preserveAspectRatio: true },
@@ -201,7 +201,7 @@ const GENERATOR = defineShape({
     group: 'Electrical',
     description: 'A source of the power while it runs (switched on and off in the runtime mode).',
     size: { width: 120, height: 80 },
-    defaults: { label: { text: 'Generator', position: 'bottom' }, plant: { power: 1 } },
+    defaults: { label: { text: 'Generator', position: 'bottom' }, plant: { power: 1 }},
     Drawing: GeneratorDrawing,
     // The cables out of the terminal box on the top
     ports: { terminals: [{ id: 'out', side: 'top' }] },
@@ -216,7 +216,7 @@ const TRANSFORMER = defineShape({
     group: 'Electrical',
     description: 'Changes the voltage between its two windings.',
     size: { width: 80, height: 100 },
-    defaults: { label: { text: 'Transformer', position: 'bottom' } },
+    defaults: { label: { text: 'Transformer', position: 'bottom' }},
     Drawing: TransformerDrawing,
     ports: IN_OUT,
     resizable: { preserveAspectRatio: true },
@@ -253,7 +253,7 @@ const BATTERY = defineShape({
     group: 'Electrical',
     description: 'A source of the power, always.',
     size: { width: 80, height: 60 },
-    defaults: { label: { text: 'Battery', position: 'bottom' } },
+    defaults: { label: { text: 'Battery', position: 'bottom' }},
     Drawing: BatteryDrawing,
     ports: {
         terminals: [
@@ -274,7 +274,7 @@ const CIRCUIT_BREAKER = defineShape({
     description: 'The current passes while it is closed (red); open (green) it cuts the circuit. Opened and closed in the runtime mode.',
     size: { width: 60, height: 80 },
     // Above it: its control below
-    defaults: { label: { text: 'Breaker', position: 'top' }, plant: { open: false } },
+    defaults: { label: { text: 'Breaker', position: 'top' }, plant: { open: false }},
     Drawing: CircuitBreakerDrawing,
     ports: IN_OUT,
     resizable: false,
@@ -289,7 +289,7 @@ const DISCONNECTOR = defineShape({
     description: 'A switch isolating a part of the circuit: its blade lifts off the contact when open.',
     size: { width: 100, height: DISCONNECTOR_HEIGHT },
     // Above it: its control below
-    defaults: { label: { text: 'Disconnector', position: 'top' }, plant: { open: false } },
+    defaults: { label: { text: 'Disconnector', position: 'top' }, plant: { open: false }},
     Drawing: DisconnectorDrawing,
     // At the height of the blade
     ports: {
@@ -309,7 +309,7 @@ const FUSE = defineShape({
     group: 'Electrical',
     description: 'Protects the circuit from an overcurrent.',
     size: { width: 80, height: 20 },
-    defaults: { label: { text: 'Fuse', position: 'bottom' } },
+    defaults: { label: { text: 'Fuse', position: 'bottom' }},
     Drawing: FuseDrawing,
     ports: IN_OUT,
     resizable: false,
@@ -322,7 +322,7 @@ const SURGE_ARRESTER = defineShape({
     group: 'Electrical',
     description: 'Leads an overvoltage (a lightning strike) to the ground.',
     size: { width: 40, height: 80 },
-    defaults: { label: { text: 'Surge Arrester', position: 'bottom' } },
+    defaults: { label: { text: 'Surge Arrester', position: 'bottom' }},
     Drawing: SurgeArresterDrawing,
     ports: {
         terminals: [
@@ -343,7 +343,7 @@ const GROUND = defineShape({
     group: 'Electrical',
     description: 'The earth: the reference of the voltage, where a fault current goes.',
     size: { width: 60, height: 60 },
-    defaults: { label: { text: 'Ground', position: 'bottom' } },
+    defaults: { label: { text: 'Ground', position: 'bottom' }},
     Drawing: GroundDrawing,
     ports: { terminals: [{ id: 'in', side: 'top' }] },
     resizable: false,
@@ -357,7 +357,7 @@ const LAMP = defineShape({
     group: 'Electrical',
     description: 'A load: lit while it is energized.',
     size: { width: 60, height: 80 },
-    defaults: { label: { text: 'Lamp', position: 'bottom' } },
+    defaults: { label: { text: 'Lamp', position: 'bottom' }},
     Drawing: LampDrawing,
     ports: { terminals: [{ id: 'in', side: 'top' }] },
     resizable: false,
@@ -370,7 +370,7 @@ const HEATER = defineShape({
     group: 'Electrical',
     description: 'An electric heater, a load: glows while it is energized.',
     size: { width: 80, height: 60 },
-    defaults: { label: { text: 'Heater', position: 'bottom' } },
+    defaults: { label: { text: 'Heater', position: 'bottom' }},
     Drawing: HeaterDrawing,
     ports: { terminals: [{ id: 'in', side: 'top' }] },
     resizable: false,
@@ -383,7 +383,7 @@ const ELECTRIC_METER = defineShape({
     group: 'Electrical',
     description: 'Shows the voltage of the circuit: zero while it is not energized.',
     size: { width: 120, height: 60 },
-    defaults: { label: { text: 'Voltmeter', position: 'bottom' }, unit: 'V', plant: { value: 230 } },
+    defaults: { label: { text: 'Voltmeter', position: 'bottom' }, unit: 'V', plant: { value: 230 }},
     Drawing: ElectricMeterDrawing,
     ports: IN_OUT,
     resizable: false,

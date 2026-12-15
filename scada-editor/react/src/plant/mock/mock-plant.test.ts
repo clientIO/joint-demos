@@ -45,11 +45,11 @@ describe('energized circuits', () => {
     });
 
     it('writes the energized of the cells that changed only', () => {
-        const cells = grid(true, 1).map((cell) => (cell.id === 'G-1' ? { ...cell, data: { ...cell.data, energized: true } } : cell));
+        const cells = grid(true, 1).map((cell) => (cell.id === 'G-1' ? { ...cell, data: { ...cell.data, energized: true }} : cell));
         const writes = energizedWrites(cells);
         expect(writes.map(({ id }) => id).sort()).toEqual(['CB-1', 'w1']);
         expect(writes.every(({ data }) => data.energized === true)).toBe(true);
-        const off = energizedWrites(cells.map((cell) => ({ ...cell, data: { ...cell.data, energized: true } })));
+        const off = energizedWrites(cells.map((cell) => ({ ...cell, data: { ...cell.data, energized: true }})));
         expect(off.map(({ id }) => id).sort()).toEqual(['L-1', 'w2']);
         expect(off.every(({ data }) => data.energized === undefined)).toBe(true);
     });
@@ -99,7 +99,7 @@ describe('random updates', () => {
     });
 
     it('turns the alarm on above the high pressure of a display in bar (its unit by default)', () => {
-        const display = { ...element('DI-1', 'Display', { value: 12 }), defaults: { unit: 'bar' } };
+        const display = { ...element('DI-1', 'Display', { value: 12 }), defaults: { unit: 'bar' }};
         const beacon = element('AL-1', 'Beacon', { power: 0 });
         expect(randomUpdate(contextOf([beacon, display], sequence(0)))).toEqual({ tag: 'AL-1', property: 'power', value: true });
     });

@@ -49,7 +49,11 @@ export function thresholdMarker(height: number, level: number): string {
 }
 
 /** The color of the liquid at the level: the warnings almost empty or full, the accent in range. */
-export function liquidColor(level: number, { low = PANEL_THRESHOLDS.low, high = PANEL_THRESHOLDS.high }: Thresholds, accent: string | undefined): string {
+export function liquidColor(
+    level: number,
+    { low = PANEL_THRESHOLDS.low, high = PANEL_THRESHOLDS.high }: Thresholds,
+    accent: string | undefined,
+): string {
     if (level > high) {
         return MAX_LIQUID_COLOR;
     }

@@ -10,7 +10,7 @@ const lengthOf = (value: unknown, length: number): number =>
  * snapped to the grid of the paper along the side - the end stays on the grid when the element is resized (a pipe
  * straight between elements on the grid). Saved diagrams name it `gridSide`.
  */
-export const gridSide: anchors.GenericAnchor<'topLeft'> = function (this: unknown, view, magnet, ref, options, endType, linkView) {
+export const gridSide: anchors.GenericAnchor<'topLeft'> = function(this: unknown, view, magnet, ref, options, endType, linkView) {
     const element = view.model;
     if (!element.isElement()) {
         return anchors.topLeft.call(this, view, magnet, ref, options, endType, linkView);
@@ -19,7 +19,10 @@ export const gridSide: anchors.GenericAnchor<'topLeft'> = function (this: unknow
     const { x: left, y: top } = element.position();
     let x = lengthOf(options.dx, width);
     let y = lengthOf(options.dy, height);
-    const snap = (value: number, origin: number, max: number) => Math.max(0, Math.min(max, Math.round((origin + value) / GRID_SIZE) * GRID_SIZE - origin));
+    const snap = (value: number, origin: number, max: number) => {
+        const snapped = Math.round((origin + value) / GRID_SIZE) * GRID_SIZE - origin;
+        return Math.max(0, Math.min(max, snapped));
+    };
     if (x <= 0 || x >= width) {
         y = snap(y, top, height);
     } else {

@@ -62,7 +62,7 @@ export function useExportImage(): () => void {
     const [exportImage] = useImageExport(PAPER_ID, {
         type: 'image/webp',
         quality: IMAGE_QUALITY,
-        ...(screenBox ? { area: { x, y, width, height } } : { padding: IMAGE_PADDING }),
+        ...(screenBox ? { area: { x, y, width, height }} : { padding: IMAGE_PADDING }),
         beforeSerialize: (svg, paper) => {
             // What the editor draws is not a part of the picture: the frame of the screen, the outlines and the
             // handles of the connections.

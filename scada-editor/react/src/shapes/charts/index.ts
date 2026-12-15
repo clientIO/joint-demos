@@ -102,7 +102,7 @@ const BAR_CHART = defineShape({
     group: 'Charts',
     description: 'A value of each of the recent periods (the mean steam flow of a period): the newest on the right.',
     size: { width: 240, height: 140 },
-    defaults: { label: { text: 'Bar Chart', position: 'bottom' }, plant: { min: 0, max: 100, values: [62, 70, 55, 81, 74, 66, 88, 72] } },
+    defaults: { label: { text: 'Bar Chart', position: 'bottom' }, plant: { min: 0, max: 100, values: [62, 70, 55, 81, 74, 66, 88, 72] }},
     Drawing: BarChartDrawing,
     rotatable: false,
     layer: 'instruments',
@@ -142,7 +142,7 @@ const GAUGE_CHART = defineShape({
     description: 'A value on the arc of its scale (a pressure).',
     size: { width: 130, height: 130 },
     // The scale (bar): the feedwater pressure of the plant fits
-    defaults: { label: { text: 'Gauge', position: 'bottom' }, unit: 'bar', plant: { min: 0, max: 16, value: 10.5 } },
+    defaults: { label: { text: 'Gauge', position: 'bottom' }, unit: 'bar', plant: { min: 0, max: 16, value: 10.5 }},
     Drawing: GaugeChartDrawing,
     rotatable: false,
     layer: 'instruments',

@@ -46,7 +46,7 @@ export function KeyboardShortcuts() {
                     continue;
                 }
                 const { x, y } = element.position();
-                setCell(element.id, (previous) => ({ ...previous, position: { x: x + direction[0] * step, y: y + direction[1] * step } }));
+                setCell(element.id, (previous) => ({ ...previous, position: { x: x + direction[0] * step, y: y + direction[1] * step }}));
             }
         }, { name: 'move' });
     };
