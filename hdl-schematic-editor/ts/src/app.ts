@@ -38,7 +38,7 @@ import { startAvoidRouter } from './features/avoid-router';
 import type { mvc } from '@joint/plus';
 import type { RouterService } from '@joint/router-avoid';
 import type { Controller } from './system/controllers';
-import type { AppConfig } from './types';
+import type { AppConfig, ColorScheme } from './types';
 import type { Model } from './diagram/types';
 import type { YosysJSON } from './yosys/types';
 
@@ -136,6 +136,9 @@ export class App extends Diagram {
         this.navigatorContainerEl = this.el.querySelector('.navigator-container') as HTMLElement;
         this.jsonContainerEl = this.el.querySelector('.json-container') as HTMLElement;
         this.stencilContainerEl = this.el.querySelector('.stencil-container') as HTMLElement;
+
+        // The color scheme of the system (the toolbar toggles it)
+        this.setColorScheme(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
         // Paper Scroller
         this.scroller = new ui.PaperScroller({
@@ -243,6 +246,18 @@ export class App extends Diagram {
 
     getModuleName(): string {
         return this.moduleName;
+    }
+
+    /**
+     * Switch the color scheme of the application. The diagram colors are CSS variables
+     * (see `src/diagram/theme.ts`), so the diagram follows without being re-rendered.
+     */
+    setColorScheme(scheme: ColorScheme) {
+        document.documentElement.dataset.colorScheme = scheme;
+    }
+
+    getColorScheme(): ColorScheme {
+        return document.documentElement.dataset.colorScheme === 'dark' ? 'dark' : 'light';
     }
 
     /**

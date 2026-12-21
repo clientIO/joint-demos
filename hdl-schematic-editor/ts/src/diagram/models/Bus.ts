@@ -9,7 +9,7 @@ import type { BitRange, InspectorConfig } from '../types';
 
 const markup = util.svg/* xml*/`
     <rect @selector="background"/>
-    <rect @selector="body" class="node-body"/>
+    <rect @selector="body" class="node-body node-bar"/>
     <text @selector="label"/>
 `;
 

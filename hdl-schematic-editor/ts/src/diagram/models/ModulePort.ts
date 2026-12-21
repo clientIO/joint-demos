@@ -19,7 +19,7 @@ const ARROW = 8;
 const PADDING = 6;
 
 /**
- * A port of the module (KiCad hierarchical label style).
+ * A port of the module (a hierarchical label).
  */
 abstract class ModulePort extends HdlNode {
 
@@ -33,7 +33,7 @@ abstract class ModulePort extends HdlNode {
             size: { width: 60, height: HEIGHT },
             attrs: {
                 body: {
-                    fill: Theme.PaperColor,
+                    fill: Theme.ModulePortFillColor,
                     stroke: Theme.ModulePortColor,
                     strokeWidth: Theme.SymbolStrokeWidth,
                     strokeLinejoin: 'round',

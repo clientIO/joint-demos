@@ -9,22 +9,49 @@
     --app-stencil-width: 250px;
     --app-inspector-top-offset: var(--app-toolbar-height);
 
-    /** The schematic (the KiCad default schematic colors, see `src/diagram/theme.ts`) **/
-    --app-paper: #F5F4EF;
-    --app-symbol-color: #840000;
-    --app-symbol-fill: #FFFFC2;
-    --app-wire: #009600;
-    --app-bus: #000084;
-    --app-error: #E00000;
-    --app-mono-font: "JetBrains Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
+    /** The schematic (see `src/diagram/theme.ts`): neutral symbols, color coded nets **/
+    --app-paper: #fafafa;
+    --app-grid: #d4d4d8;
+    --app-symbol-color: #3f3f46;
+    --app-symbol-fill: #ffffff;
+    --app-pin: #52525b;
+    --app-pin-name: #71717a;
+    --app-reference: #52525b;
+    --app-wire: #059669;
+    --app-bus: #4f46e5;
+    --app-error: #dc2626;
+    --app-module-port: #b45309;
+    --app-module-port-fill: #fffbeb;
+    --app-constant: #a21caf;
+    --app-constant-fill: #fdf4ff;
+    --app-mono-font: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
     /** The selection on the canvas (the selection color of the theme) **/
     --app-selection: var(--selection);
     --app-selection-shadow: color-mix(in srgb, var(--selection) 45%, transparent);
+    --app-selection-halo: color-mix(in srgb, var(--selection) 25%, transparent);
 
     /** The syntax colors of the JSON (the schematic colors) **/
-    --app-json-key: #840000;
-    --app-json-string: #006464;
-    --app-json-number: #000084;
-    --app-json-literal: #840084;
+    --app-json-key: var(--app-symbol-color);
+    --app-json-string: var(--app-wire);
+    --app-json-number: var(--app-bus);
+    --app-json-literal: var(--app-constant);
+}
+
+/* The schematic in the dark color scheme (the navy of the `minimal` theme) */
+:root[data-color-scheme="dark"] {
+    --app-paper: #0d1829;
+    --app-grid: #2a3d5c;
+    --app-symbol-color: #cbd5e1;
+    --app-symbol-fill: #13223a;
+    --app-pin: #94a3b8;
+    --app-pin-name: #8ea3c2;
+    --app-reference: #a5b4cf;
+    --app-wire: #34d399;
+    --app-bus: #a5b4fc;
+    --app-error: #f87171;
+    --app-module-port: #fbbf24;
+    --app-module-port-fill: #2a2312;
+    --app-constant: #f0abfc;
+    --app-constant-fill: #2b1836;
 }

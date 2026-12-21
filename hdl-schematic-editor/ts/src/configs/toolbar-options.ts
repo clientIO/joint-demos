@@ -92,6 +92,18 @@ export const tools: ui.Toolbar.Options['tools'] = [
         text: 'Load example',
         group: 'right'
     },
+    {
+        type: 'button',
+        name: 'color-scheme',
+        group: 'right',
+        attrs: {
+            button: {
+                'aria-label': 'Toggle the dark mode',
+                'data-tooltip': 'Toggle the dark mode',
+                'data-tooltip-position': 'top'
+            }
+        }
+    },
 ];
 
 export const autoToggle: ui.Toolbar.Options['autoToggle'] = true;

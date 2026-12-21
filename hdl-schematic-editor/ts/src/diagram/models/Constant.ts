@@ -38,7 +38,7 @@ export default class Constant extends HdlNode {
                     height: HEIGHT,
                     rx: 3,
                     ry: 3,
-                    fill: Theme.PaperColor,
+                    fill: Theme.ConstantFillColor,
                     stroke: Theme.ConstantColor,
                     strokeWidth: Theme.SymbolStrokeWidth,
                 },

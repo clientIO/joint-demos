@@ -9,3 +9,6 @@ export interface AppConfig {
      */
     example: YosysJSON;
 }
+
+/** The color scheme of the application */
+export type ColorScheme = 'light' | 'dark';

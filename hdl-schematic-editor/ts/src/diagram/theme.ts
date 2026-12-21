@@ -1,68 +1,75 @@
 /**
  * Theme constants for the HDL schematic diagram.
- * The colors follow the default schematic color theme of KiCad.
+ * The colors are CSS variables (defined in `styles/variables.scss`), so the diagram
+ * follows the color scheme of the application (light or dark) without being re-rendered.
  */
 const Theme = {
 
     /** Background color of the paper */
-    PaperColor: '#F5F4EF',
+    PaperColor: 'var(--app-paper)',
 
     /** Color of the grid dots */
-    GridColor: '#B5B5B5',
+    GridColor: 'var(--app-grid)',
 
     /** Size of the paper grid. The shapes and their pins are aligned to it. */
     GridSize: 10,
 
     /** Color of single-bit wires and junctions */
-    WireColor: '#009600',
+    WireColor: 'var(--app-wire)',
 
     /** Color of multi-bit wires (buses) */
-    BusColor: '#000084',
+    BusColor: 'var(--app-bus)',
 
     /** Width of single-bit wires */
     WireWidth: 1.5,
 
     /** Width of multi-bit wires (buses) */
-    BusWidth: 3,
+    BusWidth: 2.5,
 
     /** Radius of the junction dots of single-bit wires */
     JunctionRadius: 3,
 
     /** Radius of the junction dots of buses (wider wires) */
-    BusJunctionRadius: 5,
+    BusJunctionRadius: 4.5,
 
     /** Color used to highlight wires during preview (e.g., when dragging a new connection) */
-    WirePreviewColor: '#0000C2',
+    WirePreviewColor: 'var(--app-selection)',
 
     /** Color of wires connecting ports of different widths */
-    ErrorColor: '#E00000',
+    ErrorColor: 'var(--app-error)',
 
     /** Outline color of the symbols */
-    SymbolColor: '#840000',
+    SymbolColor: 'var(--app-symbol-color)',
 
     /** Fill color of the symbols */
-    SymbolFillColor: '#FFFFC2',
+    SymbolFillColor: 'var(--app-symbol-fill)',
 
     /** Stroke width of the symbol outline */
     SymbolStrokeWidth: 1.5,
 
     /** Color of the pins */
-    PinColor: '#840000',
+    PinColor: 'var(--app-pin)',
 
     /** Color of the pin names */
-    PinNameColor: '#006464',
+    PinNameColor: 'var(--app-pin-name)',
 
     /** Color of the cell names */
-    ReferenceColor: '#006464',
+    ReferenceColor: 'var(--app-reference)',
 
-    /** Color of the module ports (KiCad hierarchical labels) */
-    ModulePortColor: '#725600',
+    /** Color of the module ports */
+    ModulePortColor: 'var(--app-module-port)',
 
-    /** Color of the constants (KiCad values) */
-    ConstantColor: '#840084',
+    /** Fill color of the module ports */
+    ModulePortFillColor: 'var(--app-module-port-fill)',
+
+    /** Color of the constants */
+    ConstantColor: 'var(--app-constant)',
+
+    /** Fill color of the constants */
+    ConstantFillColor: 'var(--app-constant-fill)',
 
     /** Font family used for all the diagram texts */
-    FontFamily: '"JetBrains Mono", "Cascadia Mono", Consolas, "Courier New", monospace',
+    FontFamily: 'var(--app-mono-font)',
 
     /** Average width of a character of the diagram font (used to size the shapes) */
     CharWidth: 6.7,
@@ -77,10 +84,10 @@ const Theme = {
     NodeToolPadding: 0,
 
     /** Insert tool background color */
-    ToolBackgroundColor: '#FFFFFF',
+    ToolBackgroundColor: 'var(--background)',
 
     /** Insert tool border color */
-    ToolBorderColor: '#840000',
+    ToolBorderColor: 'var(--app-symbol-color)',
 };
 
 export default Theme;

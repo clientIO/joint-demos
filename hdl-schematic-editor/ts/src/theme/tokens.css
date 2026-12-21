@@ -71,4 +71,6 @@
     --icon-scan: url("./icons/scan.svg");
     --icon-map: url("./icons/map.svg");
     --icon-copy: url("./icons/copy.svg");
+    --icon-moon: url("./icons/moon.svg");
+    --icon-sun: url("./icons/sun.svg");
 }

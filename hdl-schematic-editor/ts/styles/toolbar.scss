@@ -33,10 +33,13 @@
         button[data-name="new"] { --icon: var(--icon-file-plus); }
         button[data-name="layout"] { --icon: var(--icon-network); }
         button[data-name="example"] { --icon: var(--icon-book-open); }
+        button[data-name="color-scheme"] { --icon: var(--icon-moon); }
+        :root[data-color-scheme="dark"] & button[data-name="color-scheme"] { --icon: var(--icon-sun); }
 
-        // Undo and redo: icons only
+        // Undo, redo and the color scheme: icons only
         [data-type="undo"],
-        [data-type="redo"] {
+        [data-type="redo"],
+        [data-name="color-scheme"] {
             width: 36px;
             padding: 0;
         }

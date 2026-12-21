@@ -234,7 +234,8 @@ export default abstract class HdlNode<A extends HdlNodeAttributes = HdlNodeAttri
             attrs: {
                 pin: {
                     d: `M 0 0 L ${dx * pinLength} ${dy * pinLength}`,
-                    strokeWidth: port.width > 1 ? Theme.SymbolStrokeWidth * 2 : Theme.SymbolStrokeWidth,
+                    // A bus pin is as wide as the bus wire connected to it
+                    strokeWidth: port.width > 1 ? Theme.BusWidth : Theme.SymbolStrokeWidth,
                 },
                 bubble: {
                     display: inverted ? 'block' : 'none',

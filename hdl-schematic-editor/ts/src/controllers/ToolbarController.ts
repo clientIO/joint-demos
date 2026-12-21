@@ -18,6 +18,7 @@ export default class ToolbarController extends Controller<[App]> {
             'new:pointerclick': onNewPointerClick,
             'example:pointerclick': onExamplePointerClick,
             'layout:pointerclick': onLayoutPointerClick,
+            'color-scheme:pointerclick': onColorSchemePointerClick,
             'diagram-name:change': onDiagramNameChange,
         });
     }
@@ -46,6 +47,11 @@ function onExamplePointerClick(app: App) {
 function onLayoutPointerClick(app: App) {
 
     layoutDiagram(app);
+}
+
+function onColorSchemePointerClick(app: App) {
+
+    app.setColorScheme(app.getColorScheme() === 'dark' ? 'light' : 'dark');
 }
 
 function onDiagramNameChange(app: App, value: string) {
