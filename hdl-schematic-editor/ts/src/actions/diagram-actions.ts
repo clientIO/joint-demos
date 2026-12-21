@@ -1,5 +1,5 @@
 // Diagram
-import { Attribute, NodeTypes } from '../diagram/const';
+import { Attribute, NodeTypes, LAYOUT_BATCH_NAME } from '../diagram/const';
 import { layoutGraph } from '../system/diagram/builder';
 import { extractNodesIds } from '../system/diagram/data/utils';
 import { HdlNode } from '../diagram/models';
@@ -38,7 +38,7 @@ import type { CellDefinition } from '../registry';
  * Yosys JSON does not store the positions, so the loaded diagram is laid out with ELK.
  */
 export async function loadYosysJSON(app: App, document: YosysJSON) {
-    const { diagramData, history, scroller, paperContainerEl } = app;
+    const { diagramData, graph, history, scroller, paperContainerEl } = app;
 
     let moduleName: string;
     let diagram;
@@ -54,10 +54,17 @@ export async function loadYosysJSON(app: App, document: YosysJSON) {
     paperContainerEl.classList.add('loading');
 
     app.setYosysDocument(document, moduleName);
-    // Reset the diagram data
-    diagramData.fromJSON(diagram);
-    // Compute the initial positions
-    await layoutDiagram(app);
+    // The new nodes have no position until they are laid out. The loading is a layout
+    // batch, so the listeners can wait for the positions (e.g. the router, see `avoid-router.ts`).
+    graph.startBatch(LAYOUT_BATCH_NAME);
+    try {
+        // Reset the diagram data
+        diagramData.fromJSON(diagram);
+        // Compute the initial positions
+        await layoutDiagram(app);
+    } finally {
+        graph.stopBatch(LAYOUT_BATCH_NAME);
+    }
     // Reset the history after loading a new diagram (the layout is not undoable)
     history.reset();
 

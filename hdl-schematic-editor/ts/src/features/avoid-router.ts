@@ -2,6 +2,7 @@ import { mvc } from '@joint/plus';
 import { initAvoidRouter } from '@joint/router-avoid';
 import { Edge } from '../diagram/models';
 import { snapToGrid } from '../diagram/data/manipulation';
+import { LAYOUT_BATCH_NAME } from '../diagram/const';
 
 import type { dia } from '@joint/plus';
 import type { RouterService } from '@joint/router-avoid';
@@ -63,10 +64,38 @@ export async function startAvoidRouter(graph: dia.Graph): Promise<RouterService>
         provider.avoidRouter.setRoutingOption(avoid.RoutingOption.nudgeOrthogonalSegmentsConnectedToShapes, false);
     }
 
-    routerService.start();
     resyncOnPortChanges(graph, routerService);
+    pauseDuringLayout(graph, routerService);
+    // During a layout the router starts once the layout is done (see `pauseDuringLayout`)
+    if (!graph.hasActiveBatch(LAYOUT_BATCH_NAME)) {
+        routerService.start();
+    }
 
     return routerService;
+}
+
+/**
+ * The router is stopped during the layout and synchronized once the layout is done:
+ * - the shapes are moved one by one, the wires would be rerouted after every move,
+ * - the new shapes are all at the same position until they are laid out, and libavoid
+ *   can crash routing between shapes on top of each other.
+ */
+function pauseDuringLayout(graph: dia.Graph, routerService: RouterService) {
+    // The router may be created during a layout (it is started afterwards)
+    let paused = graph.hasActiveBatch(LAYOUT_BATCH_NAME);
+    const listener = new mvc.Listener();
+    listener.listenTo(graph, 'batch:start', ({ batchName }: { batchName?: string }) => {
+        if (batchName !== LAYOUT_BATCH_NAME || paused) return;
+        paused = true;
+        if (routerService.isStarted) routerService.stop();
+    });
+    listener.listenTo(graph, 'batch:stop', ({ batchName }: { batchName?: string }) => {
+        if (batchName !== LAYOUT_BATCH_NAME || !paused || graph.hasActiveBatch(LAYOUT_BATCH_NAME)) return;
+        paused = false;
+        // Starting the service synchronizes all the shapes and wires
+        routerService.start();
+    });
+    return listener;
 }
 
 /**
