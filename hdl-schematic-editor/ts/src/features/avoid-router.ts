@@ -13,8 +13,10 @@ import type { RouterService } from '@joint/router-avoid';
 interface AvoidProviderInternals {
     avoidRouter?: { setRoutingOption(option: unknown, value: boolean): void };
     getAvoidInstance?: () => {
-        nudgeSharedPathsWithCommonEndPoint: unknown;
-        nudgeOrthogonalSegmentsConnectedToShapes: unknown;
+        RoutingOption: {
+            nudgeSharedPathsWithCommonEndPoint: unknown;
+            nudgeOrthogonalSegmentsConnectedToShapes: unknown;
+        };
     };
 }
 
@@ -55,10 +57,10 @@ export async function startAvoidRouter(graph: dia.Graph): Promise<RouterService>
         // The wires of a net (connected to the same output port) are not nudged apart,
         // so they leave the port along a shared path (like a hyperedge) and the junction
         // points can be drawn where they split.
-        provider.avoidRouter.setRoutingOption(avoid.nudgeSharedPathsWithCommonEndPoint, false);
+        provider.avoidRouter.setRoutingOption(avoid.RoutingOption.nudgeSharedPathsWithCommonEndPoint, false);
         // The segments connected to the pins are not nudged either,
         // otherwise the wire ends would be moved away from the pins.
-        provider.avoidRouter.setRoutingOption(avoid.nudgeOrthogonalSegmentsConnectedToShapes, false);
+        provider.avoidRouter.setRoutingOption(avoid.RoutingOption.nudgeOrthogonalSegmentsConnectedToShapes, false);
     }
 
     routerService.start();

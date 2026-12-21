@@ -23,7 +23,7 @@ export async function layoutCells(graph: dia.Graph, cells: AutoLayoutDiagramCell
     try {
         graph.startBatch(LAYOUT_BATCH_NAME);
         // Lay out the given cells only (e.g. not the notes), in the order ELK should consider
-        await layout({ graph, elements: nodes, links: edges }, {
+        await layout([...nodes, ...edges], {
             elkLayoutOptions: getElkLayoutOptions(options),
             exportElement: ({ element, elkNode }) => {
                 const node = element as SystemNode;
@@ -37,8 +37,7 @@ export async function layoutCells(graph: dia.Graph, cells: AutoLayoutDiagramCell
                     width: rect.width,
                     height: rect.height,
                     x: rect.x,
-                    y: rect.y,
-                    layoutOptions: {}
+                    y: rect.y
                 }));
             },
             // Edge labels (e.g. bus widths) are decorations placed along the edge,
