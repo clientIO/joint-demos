@@ -11,7 +11,7 @@ const BIRTH_SPREAD = 60;
 /** Consecutive births never line up on one ray. */
 const GOLDEN_ANGLE_RADIANS = Math.PI * (3 - Math.sqrt(5));
 
-export function entityDiameter(influence: number): number {
+function entityDiameter(influence: number): number {
     return Math.round(MIN_DIAMETER + (MAX_DIAMETER - MIN_DIAMETER) * Math.max(0, Math.min(1, influence)));
 }
 
@@ -51,6 +51,7 @@ export function entityToCellNear(entity: ExtractedEntity, index: number, anchor:
     return { ...cell, position: { x: anchor.x + Math.cos(angle) * BIRTH_SPREAD - radius, y: anchor.y + Math.sin(angle) * BIRTH_SPREAD - radius }};
 }
 
+/** A relation as a link cell: conversation ties (rallied, clashed) are dashed and coloured by their class. */
 export function relationToCell(relation: ExtractedRelation): RelationCell {
     const conversationClass = CONVERSATION_CLASS[relation.label];
     return {
@@ -60,7 +61,6 @@ export function relationToCell(relation: ExtractedRelation): RelationCell {
         target: { id: relation.target },
         z: 1,
         data: { label: relation.label, weight: relation.weight },
-        labelMap: { fact: { text: relation.label, position: 0.5 }},
         style: { width: 1 + relation.weight * 1.5, targetMarker: 'none', ...(conversationClass ? { dasharray: '4,5', className: conversationClass } : {}) },
     };
 }

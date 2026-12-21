@@ -7,6 +7,7 @@ import { INPUT_LIMITS } from '@/features/llm/models';
 import { cellsSelectors } from '@/store/cells-slice';
 import { AgentAvatar } from './agent-avatar';
 import { useAppSelector, type RootState } from '@/store/store';
+import { messageOf } from '@/features/errors';
 
 /** Posts per agent; `posts` only changes reference when a post lands, never on a layout frame. */
 const selectPostCounts = createSelector([(state: RootState) => state.simulation.posts], (posts) => {
@@ -56,7 +57,7 @@ function SurveyBox({ onSurvey }: CastPanelProps) {
             await onSurvey(trimmed);
             setQuestion('');
         } catch (caught) {
-            setError(caught instanceof Error ? caught.message : String(caught));
+            setError(messageOf(caught));
         } finally {
             setIsAsking(false);
         }
@@ -65,7 +66,7 @@ function SurveyBox({ onSurvey }: CastPanelProps) {
     return (
         <div className="border-b border-line px-3 pt-3 pb-3">
             <form className="flex gap-1.5" onSubmit={submit}>
-                <input className="min-w-0 flex-1 rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] outline-none placeholder:text-muted focus-visible:border-accent" maxLength={INPUT_LIMITS.interview} placeholder="Survey everyone: ask the whole cast one question" aria-label="Survey the whole cast" value={question} disabled={isRunning} onChange={(event) => setQuestion(event.target.value)} />
+                <input className="min-w-0 flex-1 rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] outline-none placeholder:text-muted focus-visible:border-line-strong" maxLength={INPUT_LIMITS.interview} placeholder="Survey everyone: ask the whole cast one question" aria-label="Survey the whole cast" value={question} disabled={isRunning} onChange={(event) => setQuestion(event.target.value)} />
                 <button type="submit" className="pressable grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper hover:opacity-90 disabled:opacity-40" aria-label="Send survey" disabled={question.trim().length < 5 || isAsking || isRunning}><Send className="size-4" /></button>
             </form>
             {isAsking ? <p className="mt-2 text-[12px] text-muted">Collecting answers…</p> : null}
@@ -122,10 +123,10 @@ export function CastPanel({ onSurvey }: CastPanelProps) {
                                     <span className="text-[13.5px] font-semibold">{agent.name}</span>
                                     <span className="text-[11px] tabular-nums text-muted">{formatPosts(counts.get(agent.id) ?? 0)}</span>
                                 </span>
-                                <span className="block text-[12px] text-muted">{agent.role.split(' · ')[0]} · {agent.voice}</span>
+                                <span className="block text-[12px] text-muted">{agent.role} · {agent.voice}</span>
                                 <span className="mt-2 flex items-center gap-2">
                                     <StanceBar stance={agent.stance} />
-                                    <span className="w-16 shrink-0 text-right text-[11px] tabular-nums text-ink-2">{STANCE_WORD[stanceBucket(agent.stance)]} {agent.stance >= 0 ? '+' : ''}{agent.stance.toFixed(2)}</span>
+                                    <span className="min-w-[5.5rem] shrink-0 whitespace-nowrap text-right text-[11px] tabular-nums text-ink-2">{STANCE_WORD[stanceBucket(agent.stance)]} {agent.stance >= 0 ? '+' : ''}{agent.stance.toFixed(2)}</span>
                                 </span>
                             </span>
                         </button>

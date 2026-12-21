@@ -22,10 +22,11 @@ function isRootState(value: unknown): value is RootState {
 
 export const store = configureStore({
     reducer: rootReducer,
-    // The cells mirror is rewritten on every layout frame; the dev-only deep checks would walk it each time.
+    // The cells mirror is rewritten on every layout frame, and a big world holds thousands of agents and
+    // posts: the dev-only deep checks would walk all of them on every dispatch (quadratic over a round).
     middleware: (getDefaultMiddleware) => getDefaultMiddleware({
-        immutableCheck: { ignoredPaths: ['cells'] },
-        serializableCheck: { ignoredPaths: ['cells'], ignoredActions: ['cells/applyDelta'] },
+        immutableCheck: { ignoredPaths: ['cells', 'simulation.posts', 'simulation.agents'] },
+        serializableCheck: { ignoredPaths: ['cells', 'simulation.posts', 'simulation.agents'], ignoredActions: ['cells/applyDelta', 'simulation/postsAdded', 'simulation/agentsCast'] },
     }),
     // API keys never reach the Redux DevTools extension, even in development.
     devTools: import.meta.env.DEV

@@ -1,15 +1,6 @@
 import type { Provider } from '@/store/settings-slice';
-
-/** A key may only travel over TLS, or to a local development server. */
-export function isSafeBaseURL(value: string): boolean {
-    try {
-        const url = new URL(value);
-        if (url.protocol === 'https:') return true;
-        return url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
-    } catch {
-        return false;
-    }
-}
+import { isRecord } from '@/features/is';
+import { isSafeBaseURL } from '@/features/url-safety';
 
 
 /** A model the engine menu offers. `group` splits a long list into sections. */
@@ -59,9 +50,6 @@ const PAID_VENDORS = ['anthropic/', 'openai/', 'google/'];
 /** OpenAI ids that are not chat models. */
 const OPENAI_NON_CHAT = /(audio|image|realtime|tts|transcribe|whisper|search|embedding|instruct|moderation|dall-e|codex-mini)/;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null;
-}
 
 /** The `data` array of a models response, or nothing. */
 function readData(body: unknown): readonly Record<string, unknown>[] {

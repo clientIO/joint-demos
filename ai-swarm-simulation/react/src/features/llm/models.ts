@@ -1,5 +1,6 @@
 import type { Provider } from '@/store/settings-slice';
 import { DEFAULT_MODELS, type ModelOption } from './model-catalogue';
+import { messageOf } from '@/features/errors';
 
 /**
  * Provider catalogue and error mapping. Kept free of any AI SDK import so the
@@ -19,6 +20,7 @@ export const PROVIDER_MODELS: Readonly<Record<Provider, readonly ModelOption[]>>
     ...DEFAULT_MODELS,
 };
 
+/** Narrows a select's value to a known provider. */
 export function isProvider(value: string): value is Provider {
     return value in PROVIDER_LABEL;
 }
@@ -61,7 +63,7 @@ export function describeError(error: unknown, provider: Provider): string {
     const label = PROVIDER_LABEL[provider];
     const status = readStatus(error) ?? readStatus(readField(error, 'cause'));
     const providerMessage = readProviderMessage(error);
-    const raw = providerMessage ?? (error instanceof Error ? error.message : String(error));
+    const raw = providerMessage ?? messageOf(error);
     if (isAbort(error)) return 'Simulation stopped.';
     if (status === 401 || RE.apiKey.test(raw)) return `${label} rejected the API key (401). Check the key and try again.`;
     if (status === 404 || RE.notFound.test(raw)) return `${label} model not found (404). Pick another model.`;

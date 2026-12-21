@@ -3,6 +3,8 @@ import { MockLanguageModelV3, simulateReadableStream } from 'ai/test';
 import type { LanguageModelV3CallOptions, LanguageModelV3GenerateResult, LanguageModelV3StreamPart } from '@ai-sdk/provider';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Agent, Post } from '@/features/model';
+import { distinctSources } from '@/features/tools/sources';
+import { buildToolKit } from '@/features/tools/swarm-tools';
 import { createLlmEngine } from './llm-engine';
 import type { EngineEvents, ExtractedEntity, RoundContext, WorldGraph } from './types';
 
@@ -58,7 +60,7 @@ const ENTITIES: readonly ExtractedEntity[] = Array.from({ length: 9 }, (_, index
     influence: 0.5,
     stance: index % 3 === 0 ? -0.5 : 0.4,
 }));
-const AGENTS: readonly Agent[] = ENTITIES.map((entity) => ({ id: `agent-${entity.id}`, entityId: entity.id, name: entity.name, role: 'Resident', voice: 'plain', goals: [], stance: entity.stance }));
+const AGENTS: readonly Agent[] = ENTITIES.map((entity) => ({ id: `agent-${entity.id}`, entityId: entity.id, name: entity.name, role: 'Resident', influence: entity.influence, voice: 'plain', goals: [], stance: entity.stance }));
 const GRAPH: WorldGraph = { entities: ENTITIES, relations: [] };
 
 function roundContext(overrides: Partial<RoundContext> = {}): RoundContext {
@@ -84,7 +86,7 @@ afterEach(() => {
 describe('schemas', () => {
     it('never send maxItems (Gemini rejects large ones with 400 INVALID_ARGUMENT)', async() => {
         const model = new MockLanguageModelV3({ doGenerate: (options) => Promise.resolve(answer(roundAnswer(promptOf(options), 0))) });
-        await createLlmEngine([{ id: 'm', model }], recordEvents().events, 1).runRound(roundContext());
+        await createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 1 }).runRound(roundContext());
         const formats = model.doGenerateCalls.map((call) => JSON.stringify(call.responseFormat));
         expect(formats.length).toBeGreaterThan(0);
         for (const format of formats) expect(format).not.toContain('maxItems');
@@ -101,7 +103,7 @@ describe('schemas', () => {
             { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage: USAGE },
         ];
         const model = new MockLanguageModelV3({ doStream: { stream: simulateReadableStream({ chunks, initialDelayInMs: null, chunkDelayInMs: null }) }});
-        const graph = await createLlmEngine([{ id: 'm', model }], recordEvents().events, 1).extractGraph('seed', 'q', new AbortController().signal);
+        const graph = await createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 1 }).extractGraph('seed', 'q', new AbortController().signal);
         expect(graph.entities).toHaveLength(32);
         expect(JSON.stringify(model.doStreamCalls[0].responseFormat)).not.toContain('maxItems');
     });
@@ -112,7 +114,7 @@ describe('model fallback', () => {
         const busy = new MockLanguageModelV3({ modelId: 'busy', doGenerate: () => Promise.reject(apiError(429)) });
         const spare = new MockLanguageModelV3({ modelId: 'spare', doGenerate: answer({ answer: 'From the spare model.' }) });
         const { events, warnings } = recordEvents();
-        const engine = createLlmEngine([{ id: 'busy', model: busy }, { id: 'spare', model: spare }], events, 1);
+        const engine = createLlmEngine([{ id: 'busy', model: busy }, { id: 'spare', model: spare }], events, { parallelism: 1 });
 
         await expect(engine.interview(AGENTS[0], 'Why?', roundContext())).resolves.toBe('From the spare model.');
         expect(warnings.some((text) => text.startsWith('busy failed (429'))).toBe(true);
@@ -122,13 +124,13 @@ describe('model fallback', () => {
         const gone = new MockLanguageModelV3({ doGenerate: () => Promise.reject(apiError(404)) });
         const noJson = new MockLanguageModelV3({ doGenerate: () => Promise.reject(apiError(400)) });
         const working = new MockLanguageModelV3({ doGenerate: answer({ answer: 'third time' }) });
-        const engine = createLlmEngine([{ id: 'gone', model: gone }, { id: 'no-json', model: noJson }, { id: 'working', model: working }], recordEvents().events, 1);
+        const engine = createLlmEngine([{ id: 'gone', model: gone }, { id: 'no-json', model: noJson }, { id: 'working', model: working }], recordEvents().events, { parallelism: 1 });
         await expect(engine.interview(AGENTS[0], 'Why?', roundContext())).resolves.toBe('third time');
     });
 
     it('returns a quiet round instead of throwing when nobody can speak', async() => {
         const model = new MockLanguageModelV3({ doGenerate: answer({}) });
-        const result = await createLlmEngine([{ id: 'm', model }], recordEvents().events, 3).runRound(roundContext({ agents: [] }));
+        const result = await createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 3 }).runRound(roundContext({ agents: [] }));
         expect(result.posts).toEqual([]);
         expect(model.doGenerateCalls).toHaveLength(0);
     });
@@ -136,7 +138,7 @@ describe('model fallback', () => {
     it('stops on an error another model cannot fix (a bad key)', async() => {
         const unauthorised = new MockLanguageModelV3({ doGenerate: () => Promise.reject(apiError(401)) });
         const spare = new MockLanguageModelV3({ doGenerate: answer({ answer: 'unused' }) });
-        const engine = createLlmEngine([{ id: 'first', model: unauthorised }, { id: 'spare', model: spare }], recordEvents().events, 1);
+        const engine = createLlmEngine([{ id: 'first', model: unauthorised }, { id: 'spare', model: spare }], recordEvents().events, { parallelism: 1 });
 
         await expect(engine.interview(AGENTS[0], 'Why?', roundContext())).rejects.toMatchObject({ statusCode: 401 });
         expect(spare.doGenerateCalls).toHaveLength(0);
@@ -153,7 +155,7 @@ describe('model fallback', () => {
         });
         const fast = new MockLanguageModelV3({ doGenerate: answer({ answer: 'The fast one.' }) });
         const { events, outcomes } = recordEvents();
-        const engine = createLlmEngine([{ id: 'slow', model: slow }, { id: 'fast', model: fast }], events, 1);
+        const engine = createLlmEngine([{ id: 'slow', model: slow }, { id: 'fast', model: fast }], events, { parallelism: 1 });
 
         const pending = engine.interview(AGENTS[0], 'Why?', roundContext());
         await vi.advanceTimersByTimeAsync(25_000);
@@ -170,7 +172,7 @@ describe('model fallback', () => {
         });
         // The spare is busy the first time it is raced, so the steady model's 40 s answer is what the engine learns.
         const spare = new MockLanguageModelV3({ doGenerate: () => Promise.reject(apiError(503)) });
-        const engine = createLlmEngine([{ id: 'steady', model: steady }, { id: 'spare', model: spare }], recordEvents().events, 1);
+        const engine = createLlmEngine([{ id: 'steady', model: steady }, { id: 'spare', model: spare }], recordEvents().events, { parallelism: 1 });
 
         const first = engine.interview(AGENTS[0], 'One?', roundContext());
         await vi.advanceTimersByTimeAsync(40_000);
@@ -187,7 +189,7 @@ describe('model fallback', () => {
     it('fails with the last error when every model fails', async() => {
         const first = new MockLanguageModelV3({ doGenerate: () => Promise.reject(apiError(503)) });
         const second = new MockLanguageModelV3({ doGenerate: () => Promise.reject(apiError(429)) });
-        const engine = createLlmEngine([{ id: 'a', model: first }, { id: 'b', model: second }], recordEvents().events, 1);
+        const engine = createLlmEngine([{ id: 'a', model: first }, { id: 'b', model: second }], recordEvents().events, { parallelism: 1 });
 
         await expect(engine.interview(AGENTS[0], 'Why?', roundContext())).rejects.toMatchObject({ statusCode: 429 });
     });
@@ -209,7 +211,7 @@ describe('parallel rounds', () => {
                 return answer(roundAnswer(promptOf(options), mood));
             },
         });
-        const engine = createLlmEngine([{ id: 'm', model }], recordEvents().events, 3);
+        const engine = createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 3 });
 
         const result = await engine.runRound(roundContext());
 
@@ -235,13 +237,13 @@ describe('parallel rounds', () => {
             },
         });
         const { events, warnings } = recordEvents();
-        const result = await createLlmEngine([{ id: 'm', model: failFirstBatch }], events, 3).runRound(roundContext());
+        const result = await createLlmEngine([{ id: 'm', model: failFirstBatch }], events, { parallelism: 3 }).runRound(roundContext());
         expect(result.posts.length).toBeGreaterThan(0);
         expect(result.posts.some((post) => post.agentId === AGENTS[0].id)).toBe(false);
         expect(warnings).toContain('1 of 3 round batches failed; carrying on with the rest');
 
         const failAll = new MockLanguageModelV3({ doGenerate: () => Promise.reject(apiError(400)) });
-        await expect(createLlmEngine([{ id: 'm', model: failAll }], recordEvents().events, 3).runRound(roundContext())).rejects.toMatchObject({ statusCode: 400 });
+        await expect(createLlmEngine([{ id: 'm', model: failAll }], recordEvents().events, { parallelism: 3 }).runRound(roundContext())).rejects.toMatchObject({ statusCode: 400 });
     });
 
     it('drops replies to posts outside the feed', async() => {
@@ -255,7 +257,7 @@ describe('parallel rounds', () => {
                 mood: 0,
             }),
         });
-        const result = await createLlmEngine([{ id: 'm', model }], recordEvents().events, 1).runRound(roundContext({ posts: [feedPost] }));
+        const result = await createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 1 }).runRound(roundContext({ posts: [feedPost] }));
         expect(result.posts.map((post) => post.replyTo)).toEqual(['post-0-a', undefined]);
     });
 });
@@ -270,7 +272,7 @@ describe('casting', () => {
                 return Promise.resolve(answer({ agents: ids.map((entityId) => ({ entityId, role: 'Cast', voice: 'sharp', goals: ['win'], stance: 0.9 })) }));
             },
         });
-        const agents = await createLlmEngine([{ id: 'm', model }], recordEvents().events, 3).castAgents(GRAPH, 'seed', 'q', new AbortController().signal);
+        const agents = await createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 3 }).castAgents(GRAPH, 'seed', 'q', new AbortController().signal);
 
         expect(model.doGenerateCalls).toHaveLength(3);
         expect(agents).toHaveLength(ENTITIES.length);
@@ -311,7 +313,7 @@ describe('streaming world map', () => {
     it('reports entities while the answer streams and remaps invented ids', async() => {
         const model = new MockLanguageModelV3({ doStream: streamOf(JSON.stringify(graphAnswer), 12) });
         const progress: number[] = [];
-        const graph = await createLlmEngine([{ id: 'm', model }], recordEvents().events, 1).extractGraph('seed', 'q', new AbortController().signal, (entities) => progress.push(entities.length));
+        const graph = await createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 1 }).extractGraph('seed', 'q', new AbortController().signal, (entities) => progress.push(entities.length));
 
         // Entities show up one by one, before the answer is complete.
         expect(progress.length).toBeGreaterThan(1);
@@ -331,7 +333,7 @@ describe('streaming world map', () => {
         });
         const working = new MockLanguageModelV3({ doStream: streamOf(JSON.stringify(graphAnswer), 40) });
         const { events, warnings, outcomes } = recordEvents();
-        const pending = createLlmEngine([{ id: 'thinking', model: thinking }, { id: 'working', model: working }], events, 1).extractGraph('seed', 'q', new AbortController().signal);
+        const pending = createLlmEngine([{ id: 'thinking', model: thinking }, { id: 'working', model: working }], events, { parallelism: 1 }).extractGraph('seed', 'q', new AbortController().signal);
 
         // Before the hedge only the first model runs: a slow first token is not a failure.
         await vi.advanceTimersByTimeAsync(24_000);
@@ -360,7 +362,7 @@ describe('streaming world map', () => {
             }),
         });
         const { events, warnings } = recordEvents();
-        const pending = createLlmEngine([{ id: 'stalled', model: stalled }], events, 1).extractGraph('seed', 'q', new AbortController().signal);
+        const pending = createLlmEngine([{ id: 'stalled', model: stalled }], events, { parallelism: 1 }).extractGraph('seed', 'q', new AbortController().signal);
         const settled = pending.catch((error: unknown) => error);
         await vi.advanceTimersByTimeAsync(26_000);
 
@@ -370,7 +372,7 @@ describe('streaming world map', () => {
 
     it('rejects a map with too few entities', async() => {
         const model = new MockLanguageModelV3({ doStream: streamOf(JSON.stringify({ entities: [graphAnswer.entities[0]], relations: [] }), 50) });
-        await expect(createLlmEngine([{ id: 'm', model }], recordEvents().events, 1).extractGraph('seed', 'q', new AbortController().signal)).rejects.toThrow(/too few entities/);
+        await expect(createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 1 }).extractGraph('seed', 'q', new AbortController().signal)).rejects.toThrow(/too few entities/);
     });
 });
 
@@ -383,7 +385,7 @@ describe('forecast', () => {
                 ? answer({ markdown: '**Outlook.** Risks ahead.' })
                 : answer({ verdict: 'No, the council will defer the vote to next year', confidence: 0.7, markdown: '**What happened.** A split.' })),
         });
-        const report = await createLlmEngine([{ id: 'm', model }], recordEvents().events, 3).writeReport(roundContext(), rounds);
+        const report = await createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 3 }).writeReport(roundContext(), rounds);
 
         expect(model.doGenerateCalls).toHaveLength(2);
         // A sentence-long verdict becomes a label and leads the body.
@@ -393,16 +395,122 @@ describe('forecast', () => {
         expect(report.markdown).toContain('**Outlook.** Risks ahead.');
     });
 
+    it('trusts a confident body over a contradictory "Too close to call" label', async() => {
+        const model = new MockLanguageModelV3({
+            doGenerate: (options) => Promise.resolve(promptOf(options).includes('closing section')
+                ? answer({ markdown: 'Risks.' })
+                : answer({ verdict: 'Too close to call', confidence: 0.85, markdown: '## London will not raise the congestion charge again before 2028\n\nBecause.' })),
+        });
+        const report = await createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 3 }).writeReport(roundContext(), rounds);
+        expect(report.verdict).toBe('Likely no');
+    });
+
+    it('reads the direction of a sentence-long verdict instead of falling back to the mood', async() => {
+        const model = new MockLanguageModelV3({
+            doGenerate: (options) => Promise.resolve(promptOf(options).includes('closing section')
+                ? answer({ markdown: 'Risks.' })
+                : answer({ verdict: 'London will not raise the congestion charge again before 2028', confidence: 0.75, markdown: '**Stalled.** Nothing moved.' })),
+        });
+        // The swarm's mood leans the other way (+0.4): the model's own conclusion still decides.
+        const report = await createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 3 }).writeReport(roundContext(), [{ index: 1, headline: 'h', mood: 0.4 }]);
+        expect(report.verdict).toBe('Likely no');
+    });
+
     it('still delivers the forecast when the outlook fails', async() => {
         const model = new MockLanguageModelV3({
             doGenerate: (options) => (promptOf(options).includes('closing section')
                 ? Promise.reject(apiError(400))
                 : Promise.resolve(answer({ verdict: 'Leans no', confidence: 0.6, markdown: '' }))),
         });
-        const report = await createLlmEngine([{ id: 'm', model }], recordEvents().events, 3).writeReport(roundContext(), rounds);
+        const report = await createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 3 }).writeReport(roundContext(), rounds);
         expect(report.verdict).toBe('Leans no');
         expect(report.confidence).toBe(0.6);
         // An empty body falls back to the round headlines instead of a blank report.
         expect(report.markdown).toContain('R1: Loud');
     });
 });
+
+describe('research with tools', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('lets the model call a tool, then returns its brief with the sources the tool read', async() => {
+        vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ query: { pages: { '1': { index: 1, title: 'London congestion charge', fullurl: 'https://en.wikipedia.org/wiki/London_congestion_charge', extract: 'A daily fee of £18.' }}}}))));
+        const turns: LanguageModelV3GenerateResult[] = [
+            { content: [{ type: 'tool-call', toolCallId: 'call-1', toolName: 'search_wikipedia', input: JSON.stringify({ query: 'London congestion charge' }) }], finishReason: { unified: 'tool-calls', raw: undefined }, usage: USAGE, warnings: [] },
+            { content: [{ type: 'text', text: '- The London charge is £18 a day [Wikipedia]' }], finishReason: { unified: 'stop', raw: undefined }, usage: USAGE, warnings: [] },
+        ];
+        let turn = 0;
+        const model = new MockLanguageModelV3({ doGenerate: () => Promise.resolve(turns[turn++]) });
+        const logged: string[] = [];
+        const engine = createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 1, createToolKit: () => buildToolKit({ fetch: false, wikipedia: true, webSearch: null, mcpServers: [] }, (text) => logged.push(text)) });
+
+        const research = await engine.research?.('A story about https://tfl.gov.uk', 'Will it pass?', new AbortController().signal);
+
+        expect(research?.brief).toBe('- The London charge is £18 a day [Wikipedia]');
+        expect(research?.sources).toEqual([{ title: 'London congestion charge', url: 'https://en.wikipedia.org/wiki/London_congestion_charge' }]);
+        expect(logged).toEqual(['Tool · search_wikipedia: London congestion charge']);
+        // The second turn saw the tool's answer.
+        expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain('A daily fee of £18.');
+        // The research prompt names the links found in the story.
+        expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain('Links in the story: https://tfl.gov.uk');
+    });
+
+    it('makes the last research step write the brief instead of searching on', async() => {
+        vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ query: { pages: {}}}))));
+        const toolCall: LanguageModelV3GenerateResult = { content: [{ type: 'tool-call', toolCallId: 'c', toolName: 'search_wikipedia', input: '{"query":"x"}' }], finishReason: { unified: 'tool-calls', raw: undefined }, usage: USAGE, warnings: [] };
+        const model = new MockLanguageModelV3({ doGenerate: (options) => Promise.resolve(options.toolChoice?.type === 'none' ? answerText('- The brief [x](https://x.example)') : toolCall) });
+        const engine = createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 1, createToolKit: () => buildToolKit({ fetch: false, wikipedia: true, webSearch: null, mcpServers: [] }, () => undefined) });
+        const research = await engine.research?.('story', 'q', new AbortController().signal);
+        expect(research?.brief).toBe('- The brief [x](https://x.example)');
+        expect(model.doGenerateCalls).toHaveLength(8);
+    });
+
+    it('returns null for a fictional story with nothing to find', async() => {
+        const model = new MockLanguageModelV3({ doGenerate: answerText('Nothing found.') });
+        const engine = createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 1, createToolKit: () => buildToolKit({ fetch: true, wikipedia: false, webSearch: null, mcpServers: [] }, () => undefined) });
+        await expect(engine.research?.('Harbor City, a made-up port', 'q', new AbortController().signal)).resolves.toBeNull();
+    });
+
+    it('drops sources cut short by truncation but keeps parent pages', () => {
+        const urls = ['https://x.example/long-path', 'https://x.example/long', 'https://x.example', 'https://y.example', 'https://y.example'];
+        expect(distinctSources(urls.map((url) => ({ title: 't', url }))).map((source) => source.url)).toEqual(['https://x.example/long-path', 'https://x.example', 'https://y.example']);
+    });
+
+    it('forces a tool call on the first research step, and retries without when the model refuses', async() => {
+        vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ query: { pages: {}}}))));
+        const choices: unknown[] = [];
+        let call = 0;
+        const model = new MockLanguageModelV3({
+            doGenerate: (options) => {
+                choices.push(options.toolChoice);
+                call += 1;
+                return call === 1 ? Promise.reject(apiError(400)) : Promise.resolve(answerText('- A fact [x](https://x.example)'));
+            },
+        });
+        const engine = createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 1, createToolKit: () => buildToolKit({ fetch: false, wikipedia: true, webSearch: null, mcpServers: [] }, () => undefined) });
+        await engine.research?.('story', 'q', new AbortController().signal);
+        expect(choices[0]).toEqual({ type: 'required' });
+        expect(choices[1]).toEqual({ type: 'auto' });
+    });
+
+    it('points the research at the tool servers the user added', async() => {
+        const model = new MockLanguageModelV3({ doGenerate: answerText('- A fact [x](https://x.example)') });
+        const repoServer = { url: 'https://repo.example/mcp', serverName: 'Repo', tools: [{ name: 'ask', description: 'Ask about a repo', inputSchema: { type: 'object', properties: {}}}], callTool: () => Promise.resolve('answer') };
+        const engine = createLlmEngine([{ id: 'm', model }], recordEvents().events, { parallelism: 1, createToolKit: () => buildToolKit({ fetch: false, wikipedia: false, webSearch: null, mcpServers: [repoServer] }, () => undefined) });
+        await engine.research?.('A story about a library', 'q', new AbortController().signal);
+        const prompt = JSON.stringify(model.doGenerateCalls[0].prompt);
+        expect(prompt).toContain('The user added these tool servers for this run');
+        expect(prompt).toContain('Repo: mcp1_ask');
+    });
+
+    it('has no research step without tools', () => {
+        const engine = createLlmEngine([{ id: 'm', model: new MockLanguageModelV3() }], recordEvents().events, { parallelism: 1 });
+        expect(engine.research).toBeUndefined();
+    });
+});
+
+function answerText(text: string): LanguageModelV3GenerateResult {
+    return { content: [{ type: 'text', text }], finishReason: { unified: 'stop', raw: undefined }, usage: USAGE, warnings: [] };
+}

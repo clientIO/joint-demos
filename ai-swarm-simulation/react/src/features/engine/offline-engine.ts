@@ -2,7 +2,10 @@ import { CLASHED_LABEL, CONVERSATION_WEIGHT, RALLIED_LABEL, WORLD_AUTHOR_ID, rel
 import { createRandom, hashSeed, type Random } from './prng';
 import { findScenarioBySeed, type Scenario, type ScenarioEntity } from './scenarios';
 import { extractWorldGraph, matchEntityName } from './text-extract';
-import { canSpeak, type ExtractedEntity, type ExtractedRelation, type SimulationEngine, type WorldGraph } from './types';
+import { type ExtractedEntity, type ExtractedRelation, type SimulationEngine, type WorldGraph } from './types';
+import { canSpeakKind } from '@/features/model';
+import { MOOD_LEAN_THRESHOLD } from '@/features/model';
+import { plural } from '@/features/plural';
 
 /**
  * The built-in engine: no network, no key, fully deterministic. Agents speak
@@ -14,6 +17,8 @@ import { canSpeak, type ExtractedEntity, type ExtractedRelation, type Simulation
 
 /** How strongly a neighbour's opinion pulls on an agent per round. */
 const PULL = 0.09;
+/** Recent posts an agent may reply to (from earlier rounds and from this one). */
+const REPLY_WINDOW = 12;
 /** Agents farther apart than this in stance stop influencing each other (bounded confidence). */
 const CONFIDENCE_BOUND = 0.75;
 /** Influential agents are stubborn: at influence 1 they move at this fraction of the pull. */
@@ -41,20 +46,39 @@ function isScenarioEntity(entity: ExtractedEntity): entity is ScenarioEntity {
 }
 
 /** Sentences of the seed that mention the entity, used as talking points when nothing is bundled. */
+// ponytail: one-entry cache; a run reads one seed for thousands of speakers.
+let splitCache: { readonly seed: string; readonly sentences: readonly string[] } | null = null;
+
+function seedSentences(seed: string): readonly string[] {
+    if (splitCache?.seed !== seed) splitCache = { seed, sentences: seed.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/) };
+    return splitCache.sentences;
+}
+
 function sentencesAbout(seed: string, name: string): string[] {
-    return seed
-        .replace(/\s+/g, ' ')
-        .split(/(?<=[.!?])\s+/)
+    return seedSentences(seed)
         .filter((sentence) => sentence.includes(name))
         .map((sentence) => sentence.trim())
         .slice(0, 4);
+}
+
+/**
+ * What the story says about a name, or about the longest leading part of it the
+ * story mentions: "Quay District resident 3" talks about the Quay District.
+ */
+function talkingPointsFor(seed: string, name: string): string[] {
+    const words = name.split(' ');
+    for (let length = words.length; length > 0; length--) {
+        const points = sentencesAbout(seed, words.slice(0, length).join(' '));
+        if (points.length > 0) return points;
+    }
+    return [];
 }
 
 function toSpeaker(entity: ExtractedEntity, seed: string): Speaker {
     if (isScenarioEntity(entity) && entity.talkingPoints.length > 0) {
         return { entity, points: entity.talkingPoints, role: entity.role, voice: entity.voice, goals: entity.goals };
     }
-    const points = sentencesAbout(seed, entity.name);
+    const points = talkingPointsFor(seed, entity.name);
     return {
         entity,
         points: points.length > 0 ? points : [`${entity.name} has not said anything new yet.`],
@@ -71,9 +95,9 @@ function stanceWord(stance: Stance): string {
 
 function describeMood(mood: number): string {
     if (mood > 0.35) return 'the swarm leans clearly in favour';
-    if (mood > 0.12) return 'the swarm leans mildly in favour';
+    if (mood > MOOD_LEAN_THRESHOLD) return 'the swarm leans mildly in favour';
     if (mood < -0.35) return 'the swarm leans clearly against';
-    if (mood < -0.12) return 'the swarm leans mildly against';
+    if (mood < -MOOD_LEAN_THRESHOLD) return 'the swarm leans mildly against';
     return 'the swarm is split';
 }
 
@@ -81,18 +105,13 @@ function weightedMood(agents: readonly Agent[]): number {
     let total = 0;
     let weight = 0;
     for (const agent of agents) {
-        const influence = agentInfluence(agent);
+        const influence = agent.influence;
         total += agent.stance * influence;
         weight += influence;
     }
     return weight === 0 ? 0 : total / weight;
 }
 
-/** Influence is encoded on the agent's role string by the cast step so the model stays plain data. */
-function agentInfluence(agent: Agent): number {
-    const match = /influence:(\d+)/.exec(agent.role);
-    return match ? Number(match[1]) / 100 : 0.5;
-}
 
 /** A talking point the agent has not used yet in this run; falls back to any once all are spent. */
 function freshPoint(random: Random, speaker: Speaker, said: readonly string[]): string {
@@ -126,31 +145,42 @@ function handle(name: string): string {
 /** Picks who acts this round: influence and a per-round seed decide, activity dips at "night" rounds. */
 function sampleActive(random: Random, agents: readonly Agent[], round: number): Agent[] {
     const nightDip = round % 4 === 3 ? 0.55 : 1;
-    const active = agents.filter((agent) => random.next() < (ACTIVITY_BASE * nightDip + 0.35 * agentInfluence(agent)));
+    const active = agents.filter((agent) => random.next() < (ACTIVITY_BASE * nightDip + 0.35 * agent.influence));
     return active.length > 0 ? active : [random.pick(agents)];
 }
 
 function updateStances(agents: readonly Agent[], relations: readonly ExtractedRelation[], posts: readonly Post[], random: Random, shocks: readonly string[]): Record<string, Stance> {
     const byEntity = new Map(agents.map((agent) => [agent.entityId, agent]));
+    const byId = new Map(agents.map((agent) => [agent.id, agent]));
+    // Each entity's ties, built once: a world of thousands must not scan every tie for every agent.
+    const tiesOf = new Map<string, { readonly otherId: string; readonly weight: number }[]>();
+    const addTie = (id: string, otherId: string, weight: number) => {
+        const ties = tiesOf.get(id);
+        if (ties) ties.push({ otherId, weight });
+        else tiesOf.set(id, [{ otherId, weight }]);
+    };
+    for (const relation of relations) {
+        addTie(relation.source, relation.target, relation.weight);
+        addTie(relation.target, relation.source, relation.weight);
+    }
     const next: Record<string, Stance> = {};
     const recent = posts.slice(-40);
     for (const agent of agents) {
         let pull = 0;
-        for (const relation of relations) {
-            const otherId = relation.source === agent.entityId ? relation.target : relation.target === agent.entityId ? relation.source : null;
-            const other = otherId ? byEntity.get(otherId) : undefined;
+        for (const tie of tiesOf.get(agent.entityId) ?? []) {
+            const other = byEntity.get(tie.otherId);
             if (!other || Math.abs(other.stance - agent.stance) > CONFIDENCE_BOUND) continue;
-            pull += relation.weight * agentInfluence(other) * (other.stance - agent.stance);
+            pull += tie.weight * other.influence * (other.stance - agent.stance);
         }
         for (const post of recent) {
-            const author = agents.find((candidate) => candidate.id === post.agentId);
+            const author = byId.get(post.agentId);
             if (!author || author.id === agent.id || Math.abs(author.stance - agent.stance) > CONFIDENCE_BOUND) continue;
-            pull += 0.25 * agentInfluence(author) * (author.stance - agent.stance);
+            pull += 0.25 * author.influence * (author.stance - agent.stance);
         }
         // A god's-eye headline shakes everyone a little, in a direction read off its words.
         const shock = shocks.reduce((sum, headline) => sum + shockDirection(headline) * 0.25, 0);
         const noise = random.noise() * 0.04;
-        const give = 1 - STUBBORNNESS * agentInfluence(agent);
+        const give = 1 - STUBBORNNESS * agent.influence;
         next[agent.id] = clamp(agent.stance + PULL * give * pull + shock + noise);
     }
     return next;
@@ -180,7 +210,7 @@ export const offlineEngine: SimulationEngine = {
     async castAgents(graph, seed, question) {
         const random = createRandom(hashSeed(`${question}|cast`));
         return graph.entities
-            .filter((entity) => canSpeak(entity.kind))
+            .filter((entity) => canSpeakKind(entity.kind))
             .map((entity) => {
                 const speaker = toSpeaker(entity, seed);
                 const jitter = random.noise() * 0.1;
@@ -188,7 +218,8 @@ export const offlineEngine: SimulationEngine = {
                     id: `agent-${entity.id}`,
                     entityId: entity.id,
                     name: entity.name,
-                    role: `${speaker.role || (entity.kind === 'organization' ? 'Organisation' : 'Participant')} · influence:${Math.round(entity.influence * 100)}`,
+                    role: speaker.role || (entity.kind === 'organization' ? 'Organisation' : 'Participant'),
+                    influence: entity.influence,
                     voice: speaker.voice,
                     goals: speaker.goals,
                     stance: clamp(entity.stance + jitter),
@@ -200,7 +231,16 @@ export const offlineEngine: SimulationEngine = {
         const { round, agents, graph, question, seed, posts, injectedEvents } = context;
         const random = createRandom(hashSeed(`${question}|round-${round}`));
         const bundled = findScenarioBySeed(seed)?.entities ?? [];
-        const speakers = new Map(graph.entities.map((entity) => [entity.id, toSpeaker(bundled.find((candidate) => candidate.id === entity.id) ?? entity, seed)]));
+        const bundledById = new Map(bundled.map((entity) => [entity.id, entity]));
+        const speakers = new Map(graph.entities.map((entity) => [entity.id, toSpeaker(bundledById.get(entity.id) ?? entity, seed)]));
+        const agentById = new Map(agents.map((agent) => [agent.id, agent]));
+        // What each agent already said, so it does not repeat itself; built once, not per speaker.
+        const saidBy = new Map<string, string[]>();
+        for (const post of posts) {
+            const said = saidBy.get(post.agentId);
+            if (said) said.push(post.text);
+            else saidBy.set(post.agentId, [post.text]);
+        }
         const stances = updateStances(agents, graph.relations, posts, random, injectedEvents);
         const active = sampleActive(random, agents, round);
         const newPosts: Post[] = [];
@@ -216,11 +256,12 @@ export const offlineEngine: SimulationEngine = {
             const speaker = speakers.get(agent.entityId);
             if (!speaker) return;
             const stance = stances[agent.id] ?? agent.stance;
-            const replyPool = [...posts.slice(-12), ...newPosts].filter((post) => post.agentId !== agent.id && post.agentId !== WORLD_AUTHOR_ID);
+            // The latest posts only: scanning everything said so far, for every speaker, is quadratic in a big world.
+            const replyPool = [...posts.slice(-REPLY_WINDOW), ...newPosts.slice(-REPLY_WINDOW)].filter((post) => post.agentId !== agent.id && post.agentId !== WORLD_AUTHOR_ID);
             const shouldReply = replyPool.length > 0 && random.next() < 0.45;
             const target = shouldReply ? random.pick(replyPool) : undefined;
-            const targetAgent = target ? agents.find((candidate) => candidate.id === target.agentId) : undefined;
-            const said = [...posts, ...newPosts].filter((post) => post.agentId === agent.id).map((post) => post.text);
+            const targetAgent = target ? agentById.get(target.agentId) : undefined;
+            const said = saidBy.get(agent.id) ?? [];
             const text = target && targetAgent ? composeReply(random, speaker, stance, targetAgent, said) : composeOriginal(random, speaker, stance, said);
             newPosts.push({
                 id: `post-${round}-${agent.id}`,
@@ -242,7 +283,7 @@ export const offlineEngine: SimulationEngine = {
 
         const updatedAgents = agents.map((agent) => ({ ...agent, stance: stances[agent.id] ?? agent.stance }));
         const mood = weightedMood(updatedAgents);
-        const loudest = [...active].sort((a, b) => agentInfluence(b) - agentInfluence(a))[0];
+        const loudest = [...active].sort((a, b) => b.influence - a.influence)[0];
         return {
             posts: newPosts,
             newRelations,
@@ -267,14 +308,15 @@ export const offlineEngine: SimulationEngine = {
         const confidence = Math.max(0.3, Math.min(0.92, 0.45 + Math.abs(mood) * 0.6 - polarisation * 0.25));
         // Below even odds the call is only a lean, and the label says so.
         const strength = confidence < 0.5 ? 'Leans' : 'Likely';
-        const verdict = mood > 0.12 ? `${strength} yes` : mood < -0.12 ? `${strength} no` : 'Too close to call';
-        const byInfluence = [...agents].sort((a, b) => agentInfluence(b) - agentInfluence(a));
-        const movers = [...agents].map((agent) => ({ agent, start: graph.entities.find((entity) => entity.id === agent.entityId)?.stance ?? 0 })).sort((a, b) => Math.abs(b.agent.stance - b.start) - Math.abs(a.agent.stance - a.start)).slice(0, 3);
+        const verdict = mood > MOOD_LEAN_THRESHOLD ? `${strength} yes` : mood < -MOOD_LEAN_THRESHOLD ? `${strength} no` : 'Too close to call';
+        const byInfluence = [...agents].sort((a, b) => b.influence - a.influence);
+        const entityById = new Map(graph.entities.map((entity) => [entity.id, entity]));
+        const movers = [...agents].map((agent) => ({ agent, start: entityById.get(agent.entityId)?.stance ?? 0 })).sort((a, b) => Math.abs(b.agent.stance - b.start) - Math.abs(a.agent.stance - a.start)).slice(0, 3);
         const quotes = pickQuotes(posts, agents, 3);
         const markdown = [
             `**Question.** ${question}`,
             '',
-            `**Verdict: ${verdict}.** After ${rounds.length} ${rounds.length === 1 ? 'round' : 'rounds'} and ${posts.length} ${posts.length === 1 ? 'post' : 'posts'}, ${describeMood(mood)} (mood ${formatSigned(mood)}, moved ${formatSigned(drift)} since round ${firstRound}). Polarisation is ${polarisation > 0.55 ? 'high: two camps talking past each other' : polarisation > 0.3 ? 'moderate' : 'low: the swarm converged'}.`,
+            `**Verdict: ${verdict}.** After ${plural(rounds.length, 'round')} and ${plural(posts.length, 'post')}, ${describeMood(mood)} (mood ${formatSigned(mood)}, moved ${formatSigned(drift)} since round ${firstRound}). Polarisation is ${polarisation > 0.55 ? 'high: two camps talking past each other' : polarisation > 0.3 ? 'moderate' : 'low: the swarm converged'}.`,
             '',
             '**Who moved the room.** ' + byInfluence.slice(0, 3).map((agent) => `${agent.name} (${stanceWord(agent.stance)})`).join(', ') + ' carried the most weight. ' + (movers[0] ? `The biggest shift came from ${movers.map(({ agent, start }) => `${agent.name} (${formatSigned(start)} → ${formatSigned(agent.stance)})`).join(', ')}.` : ''),
             '',
@@ -325,9 +367,10 @@ export const offlineEngine: SimulationEngine = {
     },
 
     async survey(question, context) {
+        const entityById = new Map([...context.graph.entities, ...(findScenarioBySeed(context.seed)?.entities ?? [])].map((entity) => [entity.id, entity]));
         return context.agents.map((agent) => {
             const random = createRandom(hashSeed(`${agent.id}|survey|${question}`));
-            const entity = findScenarioBySeed(context.seed)?.entities.find((candidate) => candidate.id === agent.entityId) ?? context.graph.entities.find((candidate) => candidate.id === agent.entityId);
+            const entity = entityById.get(agent.entityId);
             const speaker = toSpeaker(entity ?? { id: agent.entityId, name: agent.name, kind: 'person', summary: '', influence: 0.5, stance: agent.stance }, context.seed);
             const bucket = stanceBucket(agent.stance);
             const lead = bucket === 'for' ? random.pick(['Yes.', 'Count me in favour.', 'I would say yes.']) : bucket === 'against' ? random.pick(['No.', 'Not as it stands.', 'I would say no.']) : random.pick(['Undecided.', 'It depends.', 'Ask me after the vote.']);

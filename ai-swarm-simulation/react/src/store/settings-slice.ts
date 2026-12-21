@@ -1,4 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { DEFAULT_MIN_ENTITIES, DEFAULT_MIN_RELATIONS } from '@/features/engine/connections';
 
 /**
  * Where the language model runs. `offline` is a deterministic built-in engine
@@ -39,6 +40,10 @@ export interface SettingsState {
     readonly openrouterCatalogue: readonly string[];
     readonly tools: BuiltInTools;
     readonly mcpServers: readonly McpServerSettings[];
+    /** Ties a new world gets at least: the model is asked for them, a sparser answer is topped up from the story. */
+    readonly minRelations: number;
+    /** Nodes a new world gets at least: further actors from the story, then members of the public it implies. */
+    readonly minEntities: number;
 }
 
 const initialState: SettingsState = {
@@ -49,6 +54,8 @@ const initialState: SettingsState = {
     openrouterCatalogue: [],
     tools: { fetch: false, webSearch: false, wikipedia: false },
     mcpServers: [],
+    minRelations: DEFAULT_MIN_RELATIONS,
+    minEntities: DEFAULT_MIN_ENTITIES,
 };
 
 export const settingsSlice = createSlice({
@@ -70,6 +77,12 @@ export const settingsSlice = createSlice({
         },
         catalogueLoaded(state, { payload }: PayloadAction<readonly string[]>) {
             return { ...state, openrouterCatalogue: payload };
+        },
+        minEntitiesChanged(state, { payload }: PayloadAction<number>) {
+            state.minEntities = payload;
+        },
+        minRelationsChanged(state, { payload }: PayloadAction<number>) {
+            state.minRelations = payload;
         },
         toolToggled(state, { payload }: PayloadAction<BuiltInTool>) {
             state.tools[payload] = !state.tools[payload];

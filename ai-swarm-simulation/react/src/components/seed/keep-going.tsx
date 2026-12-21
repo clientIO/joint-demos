@@ -3,8 +3,11 @@ import { ArrowRight, Check, MessageCircleQuestion, Plus, Sparkles, X } from 'luc
 import type { WorldDelta } from '@/features/engine/types';
 import { INPUT_LIMITS } from '@/features/llm/models';
 import { stanceBucket, type Stance } from '@/features/model';
+import { shallowEqual } from 'react-redux';
 import { useAppSelector } from '@/store/store';
-import { selectWorld } from '@/features/graph/world-from-cells';
+import { cellsSelectors } from '@/store/cells-slice';
+import { messageOf } from '@/features/errors';
+import { plural } from '@/features/plural';
 
 const MIN_ROUNDS = 1;
 const MAX_ROUNDS = 6;
@@ -23,18 +26,25 @@ type PreviewState =
     | { readonly kind: 'ready'; readonly delta: WorldDelta; readonly text: string }
     | { readonly kind: 'error'; readonly message: string };
 
-const field = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13px] leading-relaxed text-ink outline-none placeholder:text-muted focus-visible:border-accent';
+const field = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-[13px] leading-relaxed text-ink outline-none placeholder:text-muted focus-visible:border-line-strong';
 const ghostButton = 'pressable flex h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[13px] font-medium hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-40 lg:h-9';
-const solidButton = 'pressable flex h-11 items-center justify-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-paper hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 lg:h-9';
+// Disabled reads as quiet (no grey disc louder than the enabled actions around it).
+const solidButton = 'pressable flex h-11 items-center justify-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-paper hover:opacity-90 disabled:cursor-not-allowed disabled:border disabled:border-line disabled:bg-transparent disabled:text-muted lg:h-9';
 
 function formatStance(stance: Stance): string {
     return `${stance >= 0 ? '+' : '−'}${Math.abs(stance).toFixed(2)}`;
 }
 
 /** The diff a merge would make, grouped: births, changed positions, new ties. */
-function DeltaPreview({ delta, previous, names }: { readonly delta: WorldDelta; readonly previous: ReadonlyMap<string, Stance>; readonly names: ReadonlyMap<string, string> }) {
+function DeltaPreview({ delta, previous }: { readonly delta: WorldDelta; readonly previous: ReadonlyMap<string, Stance> }) {
+    const endpointIds = delta.newRelations.flatMap((relation) => [relation.source, relation.target]);
+    // Only the names the preview shows, compared as strings: the cells mirror changes on every layout frame.
+    const endpointNames = useAppSelector((state) => endpointIds.map((id) => {
+        const cell = cellsSelectors.selectById(state.cells, id);
+        return cell?.type === 'element' ? cell.data.name : undefined;
+    }), shallowEqual);
+    const nameOf = (id: string) => endpointNames[endpointIds.indexOf(id)] ?? delta.newEntities.find((entity) => entity.id === id)?.name ?? id;
     const isEmpty = delta.newEntities.length + delta.updatedEntities.length + delta.newRelations.length === 0;
-    const nameOf = (id: string) => names.get(id) ?? delta.newEntities.find((entity) => entity.id === id)?.name ?? id;
     if (isEmpty) return <p className="text-[12.5px] text-muted">Nothing in that text changes the world: no known or new actors were found.</p>;
     const row = 'flex items-start gap-2 text-[12.5px] leading-snug';
     return (
@@ -81,8 +91,6 @@ export function KeepGoing({ onAskQuestion, onContinue, onPreviewInformation, onA
     const [preview, setPreview] = useState<PreviewState>({ kind: 'idle' });
     const [isApplying, setIsApplying] = useState(false);
     const previousStances = new Map(agentStances.map((agent) => [agent.entityId, agent.stance]));
-    const world = useAppSelector(selectWorld);
-    const names = new Map(world.entities.map((entity) => [entity.id, entity.name]));
 
     const askQuestion = (event: FormEvent) => {
         event.preventDefault();
@@ -99,7 +107,7 @@ export function KeepGoing({ onAskQuestion, onContinue, onPreviewInformation, onA
         try {
             setPreview({ kind: 'ready', delta: await onPreviewInformation(trimmed), text: trimmed });
         } catch (error) {
-            setPreview({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
+            setPreview({ kind: 'error', message: messageOf(error) });
         }
     };
 
@@ -111,7 +119,7 @@ export function KeepGoing({ onAskQuestion, onContinue, onPreviewInformation, onA
             setPreview({ kind: 'idle' });
             setText('');
         } catch (error) {
-            setPreview({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
+            setPreview({ kind: 'error', message: messageOf(error) });
         } finally {
             setIsApplying(false);
         }
@@ -123,7 +131,7 @@ export function KeepGoing({ onAskQuestion, onContinue, onPreviewInformation, onA
                 <h3 className="text-[11.5px] font-medium text-muted">Keep the world alive</h3>
                 <div className="flex items-center gap-2">
                     <button type="button" className={ghostButton} onClick={() => onContinue(rounds)}>
-                        <Plus className="size-3.5" aria-hidden="true" /> {rounds} more {rounds === 1 ? 'round' : 'rounds'}
+                        <Plus className="size-3.5" aria-hidden="true" /> {plural(rounds, 'more round', 'more rounds')}
                     </button>
                     <label className="flex min-h-11 flex-1 items-center gap-2 text-[12px] text-muted lg:min-h-0 lg:flex-none">
                         <input type="range" min={MIN_ROUNDS} max={MAX_ROUNDS} value={rounds} className="w-full min-w-16 accent-(--accent) lg:w-20" aria-label="Rounds to add" onChange={(event) => setRounds(Number(event.target.value))} />
@@ -155,7 +163,7 @@ export function KeepGoing({ onAskQuestion, onContinue, onPreviewInformation, onA
                 {preview.kind === 'ready' ? (
                     <div className="animate-rise rounded-lg border border-line bg-surface p-3">
                         <p className="mb-2 text-[12px] font-medium text-ink-2">What changes</p>
-                        <DeltaPreview delta={preview.delta} previous={previousStances} names={names} />
+                        <DeltaPreview delta={preview.delta} previous={previousStances} />
                         <div className="mt-3 flex gap-2">
                             <button type="button" className={solidButton} disabled={isApplying} onClick={() => void apply()}>
                                 <Check className="size-3.5" aria-hidden="true" /> {isApplying ? 'Applying…' : 'Apply to world'}

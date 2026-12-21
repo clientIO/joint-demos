@@ -22,6 +22,7 @@ export function hashSeed(text: string): number {
     return hash >>> 0;
 }
 
+/** A small seeded random generator (mulberry32): the same seed always gives the same run. */
 export function createRandom(seed: number): Random {
     let state = seed || 1;
     const next = () => {

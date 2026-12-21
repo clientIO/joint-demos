@@ -58,7 +58,7 @@ function guessKind(name: string, context: string): EntityKind {
     return name.split(' ').length >= 2 ? 'person' : 'topic';
 }
 
-function slug(name: string): string {
+export function slug(name: string): string {
     return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 }
 

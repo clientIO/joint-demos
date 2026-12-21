@@ -16,7 +16,7 @@ function slug(text: string): string {
     return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 48) || 'foresight';
 }
 
-/** The current forecast as Markdown, with the question, verdict and confidence on top. */
+/** Every forecast of the world as one Markdown file, newest first, each under its question. */
 export function downloadForecast(simulation: SimulationState): void {
     const { forecasts } = simulation;
     if (forecasts.length === 0) return;

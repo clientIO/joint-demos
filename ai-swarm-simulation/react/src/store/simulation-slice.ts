@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { Agent, EntityKind, Forecast, Post, Report, RoundSummary, SimulationPhase, Survey } from '@/features/model';
+import type { Agent, EntityKind, Forecast, Post, Report, Research, RoundSummary, SimulationPhase, Survey } from '@/features/model';
 import { SCENARIOS } from '@/features/engine/scenarios';
 
 export interface SimulationState {
@@ -16,6 +16,8 @@ export interface SimulationState {
     readonly rounds: readonly RoundSummary[];
     /** Every forecast of this world, newest first: the list is the only record; the latest is `forecasts[0]`. */
     readonly forecasts: readonly Forecast[];
+    /** What the tools found about the real world behind the story, if they ran. */
+    readonly research: Research | null;
     readonly surveys: readonly Survey[];
     /** Rounds already simulated when the current run began (a continuation or a new question). */
     readonly roundOffset: number;
@@ -27,17 +29,21 @@ export interface SimulationState {
 /** The first bundled scenario is preloaded so the first click can already run. */
 const [DEFAULT_SCENARIO] = SCENARIOS;
 
+/** Rounds a new world runs: enough for opinions to move, short enough to watch. */
+const DEFAULT_TOTAL_ROUNDS = 4;
+
 const initialState: SimulationState = {
     phase: 'idle',
     question: DEFAULT_SCENARIO.question,
     seed: DEFAULT_SCENARIO.seed,
-    totalRounds: 4,
+    totalRounds: DEFAULT_TOTAL_ROUNDS,
     currentRound: 0,
     agents: [],
     entityKinds: [],
     posts: [],
     rounds: [],
     forecasts: [],
+    research: null,
     surveys: [],
     roundOffset: 0,
     error: null,
@@ -91,6 +97,7 @@ export const simulationSlice = createSlice({
         worldMapped(state, { payload }: PayloadAction<readonly EntityKind[]>) {
             return { ...state, entityKinds: payload };
         },
+        /** The cast, after casting or a new question (stances re-taken; old rounds stay in the history). */
         agentsCast(state, { payload }: PayloadAction<readonly Agent[]>) {
             return { ...state, agents: payload };
         },
@@ -99,17 +106,20 @@ export const simulationSlice = createSlice({
             state.phase = 'simulating';
             state.status = `Round ${payload} of ${state.totalRounds}`;
         },
-        /** A new question on the same world: stances are re-taken and old rounds stay in the history. */
-        recast(state, { payload }: PayloadAction<readonly Agent[]>) {
-            return { ...state, agents: payload };
-        },
         postAdded(state, { payload }: PayloadAction<Post>) {
             state.posts.push(payload);
+        },
+        /** A chunk of a round's posts in one update: a big world posts thousands per round. */
+        postsAdded(state, { payload }: PayloadAction<readonly Post[]>) {
+            state.posts.push(...payload);
         },
         roundFinished(state, { payload }: PayloadAction<RoundSummary>) {
             state.rounds.push(payload);
         },
-        reportReady(state, { payload }: PayloadAction<Report>) {
+        researched(state, { payload }: PayloadAction<Research>) {
+            return { ...state, research: payload };
+        },
+        forecastReady(state, { payload }: PayloadAction<Report>) {
             const forecast: Forecast = { id: `forecast-${state.forecasts.length + 1}`, question: state.question, report: payload, fromRound: state.roundOffset + 1, toRound: state.currentRound };
             return { ...state, phase: 'done', status: 'Forecast ready', forecasts: [forecast, ...state.forecasts] };
         },
@@ -122,7 +132,9 @@ export const simulationSlice = createSlice({
         /** The user stopped the run: nothing is lost, nothing is wrong. */
         stopped(state) {
             state.phase = 'stopped';
-            state.status = state.currentRound > 0 ? `Stopped after round ${state.currentRound}` : 'Stopped';
+            // The round in progress did not finish: name the last one that did.
+            const lastCompleted = state.rounds.at(-1)?.index ?? 0;
+            state.status = lastCompleted > 0 ? `Stopped after round ${lastCompleted}` : 'Stopped';
         },
         failed(state, { payload }: PayloadAction<string>) {
             state.phase = 'error';

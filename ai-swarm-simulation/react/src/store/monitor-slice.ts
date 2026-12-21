@@ -66,6 +66,8 @@ export const monitorSlice = createSlice({
             state.isOpen = payload ?? !state.isOpen;
         },
         cleared: () => ({ ...initialState, isOpen: true }),
+        /** A new world: the old log goes, the monitor stays open or closed as it was. */
+        wiped: (state) => ({ ...initialState, isOpen: state.isOpen }),
     },
 });
 

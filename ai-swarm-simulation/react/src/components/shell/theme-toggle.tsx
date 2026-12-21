@@ -6,6 +6,7 @@ interface ThemeToggleProps {
     readonly onToggle: () => void;
 }
 
+/** Switches between the light and the dark theme. */
 export function ThemeToggle({ theme, onToggle }: ThemeToggleProps) {
     const isDark = theme === 'dark';
     return (

@@ -18,6 +18,11 @@ const KEY_HINT: Readonly<Record<Exclude<Provider, 'offline'>, string>> = {
     openai: 'Called directly from the browser (demo only; production would proxy). Your key lists the models it can use; a base URL points it at any compatible server.',
 };
 
+/** The model's name without its vendor prefix ("Anthropic: Claude Haiku 5.5" → "Claude Haiku 5.5"): the provider is already shown beside it. */
+function shortModelLabel(label: string): string {
+    return label.replace(/^[^:]{1,24}:\s*/, '');
+}
+
 /** Models in menu order, bucketed by their section ('' = no section). */
 function groupModels(models: readonly ModelOption[]): ReadonlyMap<string, readonly ModelOption[]> {
     const groups = new Map<string, ModelOption[]>();
@@ -34,7 +39,8 @@ function groupModels(models: readonly ModelOption[]): ReadonlyMap<string, readon
  */
 export function EngineMenu() {
     const dispatch = useAppDispatch();
-    const { provider, model, keys, openaiBaseURL, openrouterCatalogue } = useAppSelector((state) => state.settings);
+    const settings = useAppSelector((state) => state.settings);
+    const { provider, model, keys, openaiBaseURL } = settings;
     const isRunning = useAppSelector((state) => isRunningPhase(state.simulation.phase));
     const [isOpen, setIsOpen] = useState(false);
     const [liveModels, setLiveModels] = useState<{ readonly source: string; readonly models: readonly ModelOption[] } | null>(null);
@@ -45,7 +51,7 @@ export function EngineMenu() {
         setProbe({ state: 'running', text: 'Asking the model for one word…' });
         try {
             const { probeModel } = await import('@/features/llm/provider');
-            const ms = await probeModel({ provider, model, keys, openaiBaseURL, openrouterCatalogue });
+            const ms = await probeModel(settings);
             setProbe({ state: 'ok', text: `Works: answered structured JSON in ${(ms / 1000).toFixed(1)} s.` });
         } catch (error) {
             const { describeError, redactKeys } = await import('@/features/llm/models');
@@ -97,13 +103,13 @@ export function EngineMenu() {
     const currentModel = models.find((option) => option.id === model) ?? models[0];
     const groups = groupModels(models);
     const isConnected = provider === 'offline' || keys[provider].trim() !== '';
-    const field = 'w-full rounded-md border border-line bg-paper px-2.5 py-1.5 text-[13px] text-ink outline-none focus-visible:border-accent';
+    const field = 'w-full rounded-md border border-line bg-paper px-2.5 py-1.5 text-[13px] text-ink outline-none focus-visible:border-line-strong';
 
     return (
         <div ref={rootRef} className="relative">
             <button
                 type="button"
-                className="pressable flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-2 text-[12.5px] text-ink-2 hover:border-line-strong hover:text-ink sm:h-9 sm:pr-2.5"
+                className="pressable flex h-11 min-w-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-2 text-[12.5px] text-ink-2 hover:border-line-strong hover:text-ink sm:h-9 sm:pr-2.5"
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 aria-label={`Engine: ${PROVIDER_LABEL[provider]}`}
@@ -111,12 +117,12 @@ export function EngineMenu() {
             >
                 <Cpu className="size-3.5" aria-hidden="true" />
                 <span className="hidden font-medium sm:inline">{PROVIDER_LABEL[provider]}</span>
-                {provider !== 'offline' ? <span className="hidden text-muted md:inline">· {currentModel.label}</span> : null}
+                {provider !== 'offline' ? <span className="hidden max-w-[13rem] truncate whitespace-nowrap text-muted md:inline" title={currentModel.label}>· {shortModelLabel(currentModel.label)}</span> : null}
                 <span className={`size-1.5 rounded-full ${isConnected ? 'bg-pass' : 'bg-warn'}`} aria-label={isConnected ? 'Ready' : 'Key missing'} />
                 <ChevronDown className="size-3.5 text-muted" aria-hidden="true" />
             </button>
             {isOpen ? (
-                <div id={panelId} className="fixed inset-x-3 top-14 z-30 max-h-[calc(100dvh-72px)] overflow-y-auto rounded-lg sm:absolute sm:inset-x-auto sm:top-10 sm:right-0 sm:max-h-none sm:w-[320px] sm:overflow-visible rounded-lg border border-line bg-surface p-3 shadow-float animate-rise" role="dialog" aria-label="Engine settings">
+                <div id={panelId} className="fixed inset-x-3 top-14 z-30 max-h-[calc(100dvh-72px)] overflow-y-auto rounded-lg sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:max-h-none sm:w-[320px] sm:overflow-visible rounded-lg border border-line bg-surface p-3 shadow-float animate-rise" role="dialog" aria-label="Engine settings">
                     <label className="mb-2 block">
                         <span className="mb-1 block text-[11.5px] font-medium text-muted">Engine</span>
                         <select

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Agent, Post } from '@/features/model';
 import { offlineEngine } from './offline-engine';
 import { SCENARIOS } from './scenarios';
-import { canSpeak, type RoundContext, type WorldGraph } from './types';
+import { type RoundContext, type WorldGraph } from './types';
+import { canSpeakKind } from '@/features/model';
 
 const SCENARIO = SCENARIOS[0];
 const signal = new AbortController().signal;
@@ -35,7 +36,7 @@ describe('offline engine', () => {
     it('casts only people and organisations', async() => {
         const graph = await offlineEngine.extractGraph(SCENARIO.seed, SCENARIO.question, signal);
         const agents = await offlineEngine.castAgents(graph, SCENARIO.seed, SCENARIO.question, signal);
-        expect(agents.length).toBe(graph.entities.filter((entity) => canSpeak(entity.kind)).length);
+        expect(agents.length).toBe(graph.entities.filter((entity) => canSpeakKind(entity.kind)).length);
         for (const agent of agents) expect(agent.stance).toBeGreaterThanOrEqual(-1);
     });
 
@@ -83,7 +84,7 @@ describe('offline engine', () => {
     it('attaches new information to the entities it names', async() => {
         const graph = await offlineEngine.extractGraph(SCENARIO.seed, SCENARIO.question, signal);
         const agents = await offlineEngine.castAgents(graph, SCENARIO.seed, SCENARIO.question, signal);
-        const known = graph.entities.find((entity) => canSpeak(entity.kind));
+        const known = graph.entities.find((entity) => canSpeakKind(entity.kind));
         if (!known) throw new Error('The scenario has no speaker.');
         const context: RoundContext = { round: 0, totalRounds: 1, question: SCENARIO.question, seed: SCENARIO.seed, graph, agents, posts: [], injectedEvents: [], signal };
         const delta = await offlineEngine.mergeInformation(`${known.name} met Orla Brennick of Saltmarsh Cooperative to discuss the plan.`, context);

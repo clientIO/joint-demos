@@ -1,5 +1,6 @@
-import type { SwarmCell } from '@/features/model';
+import type { Agent, SwarmCell } from '@/features/model';
 import type { SimulationState } from '@/store/simulation-slice';
+import { isRecord } from '@/features/is';
 
 /** Versioned so an older shape is ignored instead of restored half-broken. */
 const STORAGE_KEY = 'foresight.world.v1';
@@ -19,9 +20,6 @@ export interface SavedWorld {
     readonly cells: readonly SwarmCell[];
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function isCell(value: unknown): value is SwarmCell {
     if (!isRecord(value)) return false;
@@ -38,13 +36,24 @@ function isSimulation(value: unknown): value is SimulationState {
     return ARRAY_FIELDS.every((field) => Array.isArray(value[field]));
 }
 
+/** Worlds saved before agents carried `influence` kept it inside the role text ("Mayor · influence:95"). */
+const LEGACY_INFLUENCE = /\s*·\s*influence:(\d+)\s*$/;
+const DEFAULT_INFLUENCE = 0.5;
+
+/** An agent from a saved world, with `influence` as a field (read from the legacy role text if needed). */
+function withInfluence(agent: Agent): Agent {
+    if (typeof agent.influence === 'number') return agent;
+    const legacy = LEGACY_INFLUENCE.exec(agent.role);
+    return { ...agent, role: agent.role.replace(LEGACY_INFLUENCE, ''), influence: legacy ? Number(legacy[1]) / 100 : DEFAULT_INFLUENCE };
+}
+
 /** Checks untrusted JSON (a file, or storage another version wrote) before anything reaches the store. */
 export function parseSavedWorld(value: unknown): SavedWorld | null {
     if (!isRecord(value) || value.format !== FORMAT || value.version !== FORMAT_VERSION) return null;
     const { savedAt, simulation, cells } = value;
     if (typeof savedAt !== 'number' || !isSimulation(simulation) || !Array.isArray(cells) || cells.length === 0) return null;
     if (!cells.every(isCell)) return null;
-    return { format: FORMAT, version: FORMAT_VERSION, savedAt, simulation, cells };
+    return { format: FORMAT, version: FORMAT_VERSION, savedAt, simulation: { ...simulation, agents: simulation.agents.map(withInfluence) }, cells };
 }
 
 /** Builds the saved form of the current world. */

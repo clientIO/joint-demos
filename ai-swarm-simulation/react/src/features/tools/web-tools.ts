@@ -1,4 +1,7 @@
 import type { Source } from '@/features/model';
+import { isRecord } from '@/features/is';
+import { truncate } from './text';
+import { messageOf } from '@/features/errors';
 
 /**
  * Free, keyless web tools that work straight from the browser (both endpoints
@@ -9,8 +12,6 @@ import type { Source } from '@/features/model';
 /** Jina Reader turns any public page into markdown and allows browser calls. */
 const READER_URL = 'https://r.jina.ai/';
 const WIKIPEDIA_API = 'https://en.wikipedia.org/w/api.php';
-/** A page or answer handed to a model is cut here: enough for facts, small enough for a free model's context. */
-export const MAX_TOOL_TEXT = 6000;
 const MAX_WIKIPEDIA_RESULTS = 3;
 const WIKIPEDIA_SENTENCES = 4;
 /** Links read from one piece of text, at most. */
@@ -26,9 +27,6 @@ export interface WebPage extends Source {
     readonly text: string;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null;
-}
 
 /** True for an absolute http(s) URL: the only kind a tool may open or the UI may link to. */
 export function isWebUrl(value: string): boolean {
@@ -51,11 +49,6 @@ export function findLinks(text: string): string[] {
     return links;
 }
 
-/** Cuts a tool answer to `MAX_TOOL_TEXT`, saying so, so the model knows it saw part of it. */
-export function truncate(text: string, limit = MAX_TOOL_TEXT): string {
-    return text.length <= limit ? text : `${text.slice(0, limit)}\n[…cut at ${limit} characters]`;
-}
-
 function withTimeout(signal: AbortSignal | undefined): AbortSignal {
     const timeout = AbortSignal.timeout(TOOL_TIMEOUT_MS);
     return signal ? AbortSignal.any([signal, timeout]) : timeout;
@@ -73,6 +66,27 @@ export async function readPage(url: string, signal?: AbortSignal): Promise<WebPa
     const title = /^Title:\s*(.+)$/m.exec(raw)?.[1]?.trim() || new URL(url).hostname;
     const body = raw.includes('Markdown Content:') ? raw.slice(raw.indexOf('Markdown Content:') + 'Markdown Content:'.length) : raw;
     return { title, url, text: truncate(body.trim()) };
+}
+
+/**
+ * The text with the pages it links to appended (read through Jina Reader), so
+ * "Add information" can take a link instead of pasted text. A link that
+ * cannot be read is reported and skipped.
+ */
+export async function withLinkedPages(text: string, signal: AbortSignal, report: (line: string, isFailure: boolean) => void): Promise<string> {
+    const links = findLinks(text);
+    if (links.length === 0) return text;
+    const pages = await Promise.all(links.map(async(link) => {
+        try {
+            const page = await readPage(link, signal);
+            report(`Read ${page.title} (${new URL(link).hostname})`, false);
+            return `\n\nFrom ${page.title} (${link}):\n${page.text}`;
+        } catch (error) {
+            report(`Could not read ${link}: ${messageOf(error)}`, true);
+            return '';
+        }
+    }));
+    return text + pages.join('');
 }
 
 /** One Wikipedia article found by a search, with its opening sentences. */

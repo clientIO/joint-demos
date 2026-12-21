@@ -1,37 +1,18 @@
 import { useState } from 'react';
-import { ChevronDown, Download, FileJson } from 'lucide-react';
-import { downloadForecast, downloadWorld } from '@/features/export';
-import { cellsSelectors } from '@/store/cells-slice';
-import { store } from '@/store/store';
 import { useSelection } from '@joint/react-plus';
-import { MessageCircle } from 'lucide-react';
-import { STANCE_COLOR, isRunningPhase, stanceBucket, type Forecast } from '@/features/model';
-import Markdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import { useAppSelector } from '@/store/store';
+import { ChevronDown, Download, FileJson, MessageCircle } from 'lucide-react';
+import { downloadForecast, downloadWorld } from '@/features/export';
+import { STANCE_COLOR, isRunningPhase, stanceBucket, verdictDirection, type Forecast } from '@/features/model';
+import { cellsSelectors } from '@/store/cells-slice';
+import { store, useAppSelector } from '@/store/store';
+import { SafeMarkdown, SourceList } from './safe-markdown';
+import { plural } from '@/features/plural';
 
-import type { ComponentProps } from 'react';
-
-const REMARK_PLUGINS = [remarkGfm];
-/** Model output never loads remote images (a tracking pixel would leak the seed). */
-const DISALLOWED_ELEMENTS = ['img'];
-/** Links in the report open in a new tab and never carry an opener. */
-const MARKDOWN_COMPONENTS = {
-    a: (props: ComponentProps<'a'> & { readonly node?: unknown }) => {
-        const { node, ...anchor } = props;
-        void node; // react-markdown's AST node: not a DOM attribute.
-        return <a {...anchor} target="_blank" rel="noopener noreferrer nofollow" />;
-    },
-};
+/** The small outlined pill of the forecast's actions (interview an agent, download, save). */
+const PILL_BUTTON = 'pressable flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 font-medium hover:border-line-strong';
 
 /** How many agents the forecast offers to interview next. */
 const INTERVIEW_SUGGESTIONS = 4;
-
-/** Influence is carried on the role string (`… · influence:80`), see the engines' cast step. */
-function influenceOf(role: string): number {
-    const match = /influence:(\d+)/.exec(role);
-    return match ? Number(match[1]) : 0;
-}
 
 /**
  * The step people miss: after the forecast, the agents who carried it are one
@@ -40,7 +21,7 @@ function influenceOf(role: string): number {
 function AskTheAgents() {
     const agents = useAppSelector((state) => state.simulation.agents);
     const { selectCells } = useSelection();
-    const loudest = agents.toSorted((a, b) => influenceOf(b.role) - influenceOf(a.role)).slice(0, INTERVIEW_SUGGESTIONS);
+    const loudest = agents.toSorted((a, b) => b.influence - a.influence).slice(0, INTERVIEW_SUGGESTIONS);
     if (loudest.length === 0) return null;
     return (
         <section className="mt-5 rounded-lg bg-surface-2 p-3">
@@ -49,7 +30,7 @@ function AskTheAgents() {
             <ul className="mt-2 flex flex-wrap gap-1.5">
                 {loudest.map((agent) => (
                     <li key={agent.id}>
-                        <button type="button" className="pressable flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12.5px] font-medium hover:border-line-strong" onClick={() => selectCells([agent.entityId])}>
+                        <button type="button" className={`${PILL_BUTTON} text-[12.5px]`} onClick={() => selectCells([agent.entityId])}>
                             <span className="size-1.5 rounded-full" style={{ background: STANCE_COLOR[stanceBucket(agent.stance)] }} aria-hidden="true" />
                             {agent.name}
                         </button>
@@ -62,17 +43,10 @@ function AskTheAgents() {
 
 /** The verdict takes the colour of its direction: for, against, or undecided ink. */
 function verdictColor(verdict: string): string {
-    if (/\byes\b/i.test(verdict)) return 'var(--stance-for)';
-    if (/\bno\b/i.test(verdict)) return 'var(--stance-against)';
+    const direction = verdictDirection(verdict);
+    if (direction === 'yes') return 'var(--stance-for)';
+    if (direction === 'no') return 'var(--stance-against)';
     return 'var(--color-ink)';
-}
-
-function ReportBody({ markdown }: { readonly markdown: string }) {
-    return (
-        <div className="report-md">
-            <Markdown remarkPlugins={REMARK_PLUGINS} disallowedElements={DISALLOWED_ELEMENTS} components={MARKDOWN_COMPONENTS} skipHtml>{markdown}</Markdown>
-        </div>
-    );
 }
 
 function ConfidenceMeter({ confidence }: { readonly confidence: number }) {
@@ -116,7 +90,7 @@ function ForecastCard({ forecast, isLatest, isOpen, onToggle }: ForecastCardProp
     const { report } = forecast;
     const bodyId = `${forecast.id}-body`;
     return (
-        <li className={`rounded-lg ${isLatest ? 'bg-surface' : 'bg-surface-2'}`}>
+        <li className="rounded-xl border border-line bg-surface">
             {/* The question is the card's heading, so heading navigation lists every forecast. */}
             <h3>
                 <button type="button" className="pressable flex w-full flex-col gap-0.5 px-3 py-2.5 text-left" aria-expanded={isOpen} aria-controls={bodyId} onClick={onToggle}>
@@ -134,7 +108,13 @@ function ForecastCard({ forecast, isLatest, isOpen, onToggle }: ForecastCardProp
             {isOpen ? (
                 <div id={bodyId} className="px-3 pb-3">
                     <ConfidenceMeter confidence={report.confidence} />
-                    <div className="mt-4"><ReportBody markdown={report.markdown} /></div>
+                    <div className="mt-4"><SafeMarkdown markdown={report.markdown} /></div>
+                    {report.sources?.length ? (
+                        <section className="mt-3 border-t border-line pt-2" aria-label="Sources the tools read">
+                            <h4 className="text-[11.5px] font-medium text-muted">Grounded in {plural(report.sources.length, 'source')}</h4>
+                            <SourceList sources={report.sources} />
+                        </section>
+                    ) : null}
                 </div>
             ) : null}
         </li>
@@ -175,10 +155,10 @@ export function ReportPanel() {
                 <div className="px-1">
                     <AskTheAgents />
                     <div className="mt-3 flex flex-wrap gap-2">
-                        <button type="button" className="pressable flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12px] font-medium hover:border-line-strong" onClick={() => downloadForecast(store.getState().simulation)}>
+                        <button type="button" className={`${PILL_BUTTON} text-[12px]`} onClick={() => downloadForecast(store.getState().simulation)}>
                             <Download className="size-3.5" aria-hidden="true" /> Forecasts (.md)
                         </button>
-                        <button type="button" className="pressable flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[12px] font-medium hover:border-line-strong" onClick={() => { const state = store.getState(); downloadWorld(state.simulation, cellsSelectors.selectAll(state.cells)); }}>
+                        <button type="button" className={`${PILL_BUTTON} text-[12px]`} onClick={() => { const state = store.getState(); downloadWorld(state.simulation, cellsSelectors.selectAll(state.cells)); }}>
                             <FileJson className="size-3.5" aria-hidden="true" /> Save world
                         </button>
                     </div>

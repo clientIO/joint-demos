@@ -17,7 +17,13 @@ export function useTheme(): { readonly theme: Theme; readonly toggle: () => void
     const [isOverridden, setIsOverridden] = useState(false);
 
     useEffect(() => {
-        document.documentElement.classList.toggle('dark', theme === 'dark');
+        const root = document.documentElement;
+        root.classList.add('theme-switching');
+        root.classList.toggle('dark', theme === 'dark');
+        root.style.colorScheme = theme;
+        // Transitions come back once the new colours have painted.
+        const frame = requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')));
+        return () => cancelAnimationFrame(frame);
     }, [theme]);
 
     useEffect(() => {

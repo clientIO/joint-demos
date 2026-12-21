@@ -22,6 +22,8 @@
   --line: #d2dfe7;
   --line-strong: #b7c8d4;
   --accent: #ed2637;
+  /* Focus is blue, not the brand red: red reads as an error next to a field. */
+  --focus-ring: oklch(0.58 0.17 255);
   --accent-ink: #c41626;
   /* Filled controls with white text need a deeper red than the accent (≥ 4.5:1). */
   --accent-fill: #c8182a;
@@ -85,6 +87,7 @@
   --line: #26353f;
   --line-strong: #384a57;
   --accent: #ff4e5c;
+  --focus-ring: oklch(0.74 0.13 255);
   --accent-ink: #ff7079;
   --accent-fill: #d92032;
   --pass: #3ecf96;
@@ -170,7 +173,17 @@
     overflow: hidden;
     text-rendering: optimizeLegibility;
   }
-  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  /* Fields keep their outline-none utility for the mouse; the keyboard still gets a ring. */
+  input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
+  /* Slim scrollbars inside panels; the canvas pans and zooms instead. */
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in oklch, var(--color-ink) 22%, transparent) transparent; }
+  .jj-paper-scroller { scrollbar-width: none; }
+  .jj-paper-scroller::-webkit-scrollbar { display: none; }
+  /* The minimap's viewport box is a neutral frame, not the error red. */
+  .jj-navigator .current-view { border-color: var(--color-ink-2); background: color-mix(in oklch, var(--color-ink) 6%, transparent); }
+  /* Set for one frame while the theme flips, so buttons do not fade through grey. */
+  html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after { transition: none !important; }
   button { font: inherit; color: inherit; }
 }
 
@@ -235,19 +248,26 @@
 }
 .entity-disc--agent { stroke-width: 2.5; stroke-opacity: 1; fill: color-mix(in oklch, currentColor 10%, var(--color-surface)); }
 .joint-element:hover .entity-disc { stroke-opacity: 1; stroke-width: 3; }
+/* The far (zoomed-out) node: thicker ring so the kind colour still reads at a few pixels; selection is a bright ring. */
+.entity-disc--far { stroke-width: 4; cursor: grab; }
+.entity-disc--far.is-selected { stroke: var(--color-ink); stroke-width: 8; stroke-opacity: 1; }
 .entity-initials { fill: currentColor; font-family: var(--font-sans); letter-spacing: -0.02em; pointer-events: none; }
 .entity-disc:not(.entity-disc--agent) + .entity-initials { fill: color-mix(in oklch, currentColor 70%, var(--color-ink)); }
 .entity-label {
   fill: var(--color-ink);
   font-family: var(--font-sans);
   pointer-events: none;
-  /* Counter-scale with the zoom so names stay ≥ 11px on screen, with a canvas halo for overlaps. */
+  /* Counter-scale with the zoom (capped at 22px in graph units, so far zoomed out names shrink), with a canvas halo for crossing links. */
   font-size: clamp(12px, calc(12px / var(--paper-scale, 1)), 22px);
   paint-order: stroke;
   stroke: var(--color-canvas);
-  stroke-width: 3px;
+  stroke-width: 4px;
   stroke-linejoin: round;
 }
+.entity-label { transition: opacity 160ms ease-out; }
+/* A name that would overlap a more influential one hides until the node is hovered (selection shows it too). */
+.entity-label.is-muted { opacity: 0; }
+.entity-node:hover .entity-label.is-muted { opacity: 1; }
 .entity-stance { stroke: var(--color-surface); stroke-width: 2; }
 .entity-count rect { fill: var(--color-ink); }
 .entity-count text { fill: var(--color-paper); font-family: var(--font-sans); }
@@ -273,21 +293,24 @@
 .link-rallied .jj-link-line { stroke: color-mix(in oklch, var(--stance-for) 55%, transparent); }
 .link-clashed .jj-link-line { stroke: color-mix(in oklch, var(--stance-against) 55%, transparent); }
 
-/* Fact labels stay quiet until the link is hovered or an end is selected. */
-.jj-link-label, .jj-link-label-bg { transition: opacity 160ms var(--ease-out); opacity: 0; }
-.joint-link:hover .jj-link-label, .joint-link:hover .jj-link-label-bg,
-.joint-link.jj-is-selected .jj-link-label, .joint-link.jj-is-selected .jj-link-label-bg { opacity: 1; }
-:root {
-  --jj-link-label-color: var(--ink-2);
-  --jj-link-label-bg-color: var(--surface);
-  --jj-link-label-border-color: var(--line);
-  --jj-link-label-font-family: var(--font-sans);
-  --jj-link-label-font-size: clamp(11px, calc(11px / var(--paper-scale, 1)), 20px);
-  --jj-link-label-border-radius: 6px;
+/* A tie's label shows while the link is hovered (drawn by RelationLink, never measured per frame). */
+.relation-label {
+  fill: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: clamp(11px, calc(11px / var(--paper-scale, 1)), 20px);
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: var(--color-canvas);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  pointer-events: none;
+  animation: view-mount 160ms var(--ease-out);
 }
 
 /* Forecast markdown */
-.report-md { font-size: 13.5px; line-height: 1.55; color: var(--color-ink); }
+.report-md { font-size: 13.5px; line-height: 1.55; color: var(--color-ink); overflow-wrap: anywhere; }
+.report-md a { color: var(--color-ink-2); text-decoration: underline; text-decoration-color: var(--color-line-strong); text-underline-offset: 2px; }
+.report-md a:hover { color: var(--color-ink); }
 .report-md p { margin: 0 0 0.75em; }
 .report-md h1, .report-md h2, .report-md h3 { margin: 1.1em 0 0.4em; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; color: var(--color-ink); }
 .report-md > :first-child { margin-top: 0; }
@@ -295,3 +318,8 @@
 .report-md blockquote { margin: 0.5em 0 0.9em; padding: 0.55em 0.9em; border-left: 3px solid var(--color-accent); background: var(--color-surface-2); border-radius: 0 8px 8px 0; font-style: italic; color: var(--color-ink-2); }
 .report-md blockquote p { margin: 0; }
 .report-md ul, .report-md ol { padding-left: 1.2em; margin: 0 0 0.75em; }
+/* Tailwind's reset removes list markers; model-written lists need them back. */
+.report-md ul { list-style: disc; }
+.report-md ol { list-style: decimal; }
+.report-md li { margin: 0.2em 0; }
+.report-md li::marker { color: var(--color-muted); }

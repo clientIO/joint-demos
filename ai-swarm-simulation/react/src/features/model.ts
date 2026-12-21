@@ -5,6 +5,16 @@ export type EntityKind = 'person' | 'organization' | 'place' | 'event' | 'topic'
 
 export const ENTITY_KINDS: readonly EntityKind[] = ['person', 'organization', 'place', 'event', 'topic', 'asset'];
 
+/** How the legend and lists name a group of one kind. */
+export const KIND_LABEL: Readonly<Record<EntityKind, string>> = {
+    person: 'People',
+    organization: 'Organisations',
+    place: 'Places',
+    event: 'Events',
+    topic: 'Topics',
+    asset: 'Assets',
+};
+
 /** Position an agent takes toward the scenario question: -1 against … 1 for. */
 export type Stance = number;
 
@@ -23,6 +33,8 @@ export interface EntityData {
     readonly postCount: number;
     /** Timestamp of the last post, pulses the node. */
     readonly lastPostAt?: number;
+    /** Its name would overlap a more influential one's: hidden until hovered or selected. */
+    readonly isLabelMuted?: boolean;
     readonly lastSentiment?: number;
 }
 
@@ -47,6 +59,8 @@ export interface Agent {
     readonly entityId: string;
     readonly name: string;
     readonly role: string;
+    /** 0..1: how much weight the agent carries (the speaking order, the mood, who to interview). */
+    readonly influence: number;
     /** One-line voice guide ("terse, data-driven, hedges every claim"). */
     readonly voice: string;
     readonly goals: readonly string[];
@@ -86,6 +100,7 @@ export interface Research {
     readonly sources: readonly Source[];
 }
 
+/** The body of one forecast (verdict, confidence, text); a world keeps a list of them as `Forecast`s. */
 export interface Report {
     readonly verdict: string;
     /** 0..1 */
@@ -112,9 +127,9 @@ export interface Survey {
     readonly answers: ReadonlyArray<{ readonly agentId: string; readonly answer: string; readonly sentiment: Stance }>;
 }
 
-export type SimulationPhase = 'idle' | 'extracting' | 'casting' | 'simulating' | 'reporting' | 'done' | 'stopped' | 'error';
+export type SimulationPhase = 'idle' | 'researching' | 'extracting' | 'casting' | 'simulating' | 'reporting' | 'done' | 'stopped' | 'error';
 
-const RUNNING_PHASES: ReadonlySet<SimulationPhase> = new Set(['extracting', 'casting', 'simulating', 'reporting']);
+const RUNNING_PHASES: ReadonlySet<SimulationPhase> = new Set(['researching', 'extracting', 'casting', 'simulating', 'reporting']);
 
 /** True while a run is in flight (Stop makes sense, settings are locked). */
 export function isRunningPhase(phase: SimulationPhase): boolean {
@@ -176,3 +191,13 @@ export const CONVERSATION_WEIGHT = 0.3;
 export function relationId(a: string, b: string): string {
     return `rel-${[a, b].sort().join('|')}`;
 }
+
+/** Which way a verdict label points ("Likely no" → no); undefined for "Too close to call". The label and its colour both read it. */
+export function verdictDirection(verdict: string): 'yes' | 'no' | undefined {
+    if (/\bno\b/i.test(verdict)) return 'no';
+    if (/\byes\b/i.test(verdict)) return 'yes';
+    return undefined;
+}
+
+/** A swarm mood beyond ±this leans one way; inside it the call is too close. */
+export const MOOD_LEAN_THRESHOLD = 0.12;

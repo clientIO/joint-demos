@@ -4,7 +4,9 @@ import { generateObject, type generateText } from 'ai';
 import { z } from 'zod';
 import type { SettingsState } from '@/store/settings-slice';
 import { PROVIDER_LABEL } from './models';
-import { FALLBACK_FREE_MODELS, isSafeBaseURL } from './model-catalogue';
+import { FALLBACK_FREE_MODELS } from './model-catalogue';
+import { isSafeBaseURL } from '@/features/url-safety';
+import { isRecord } from '@/features/is';
 
 /** The model type the AI SDK's text/object calls accept. */
 export type ChatModel = Parameters<typeof generateText>[0]['model'];
@@ -20,9 +22,6 @@ const MAX_FALLBACKS = 4;
 /** A probe must answer within this long to count as working. */
 const PROBE_TIMEOUT_MS = 25_000;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null;
-}
 
 /** OpenRouter's answer when a model refuses the reasoning setting it was sent. */
 const REASONING_REFUSED = /reasoning/i;

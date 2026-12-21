@@ -5,8 +5,9 @@
  * out a session id that later requests carry. The server must allow browser
  * calls (CORS); DeepWiki and GitMCP do.
  */
-import { isSafeBaseURL } from '@/features/llm/model-catalogue';
-import { truncate } from './web-tools';
+import { isSafeBaseURL } from '@/features/url-safety';
+import { truncate } from './text';
+import { isRecord } from '@/features/is';
 
 const PROTOCOL_VERSION = '2025-06-18';
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -31,9 +32,6 @@ export interface McpConnection {
     readonly callTool: (name: string, input: unknown, signal?: AbortSignal) => Promise<string>;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null;
-}
 
 /** The JSON-RPC message answering `id`, read from a JSON body or an event stream. */
 async function readReply(response: Response, id: number): Promise<Record<string, unknown>> {
@@ -70,7 +68,7 @@ function toToolInfo(value: unknown): McpToolInfo[] {
     return [{
         name: value.name,
         description: typeof value.description === 'string' ? value.description : '',
-        inputSchema: isRecord(value.inputSchema) ? value.inputSchema : { type: 'object', properties: {} },
+        inputSchema: isRecord(value.inputSchema) ? value.inputSchema : { type: 'object', properties: {}},
     }];
 }
 

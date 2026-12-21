@@ -3,6 +3,7 @@ import { ChevronUp, Eraser } from 'lucide-react';
 import type { MonitorLevel } from '@/store/monitor-slice';
 import { monitorActions } from '@/store/monitor-slice';
 import { useAppDispatch, useAppSelector } from '@/store/store';
+import { plural } from '@/features/plural';
 
 const LEVEL_DOT: Readonly<Record<MonitorLevel, string>> = {
     info: 'bg-line-strong',
@@ -78,12 +79,12 @@ export function SimulationMonitor() {
                 <div id="simulation-monitor-log" className="monitor-fold" data-open={isOpen || undefined}>
                     <div className="min-h-0">
                         <div className="flex items-center justify-between border-t border-line px-3 py-1.5 max-lg:py-0">
-                            <span className="text-[11.5px] font-medium text-muted">Monitor{modelCalls > 0 ? ` · ${modelCalls} model ${modelCalls === 1 ? 'call' : 'calls'} · ${tokens.toLocaleString()} tokens` : ''}</span>
+                            <span className="text-[11.5px] font-medium text-muted">Monitor{modelCalls > 0 ? ` · ${plural(modelCalls, 'model call')} · ${tokens.toLocaleString()} tokens` : ''}</span>
                             <button type="button" className="pressable flex items-center gap-1 rounded-full px-3 py-0.5 text-[11.5px] max-lg:min-h-11 text-muted hover:bg-surface-2 hover:text-ink" onClick={() => dispatch(monitorActions.cleared())}>
                                 <Eraser className="size-3" aria-hidden="true" /> Clear
                             </button>
                         </div>
-                        <ol ref={listRef} className="max-h-[40vh] overflow-y-auto px-3 pb-2" aria-live="polite" aria-relevant="additions">
+                        <ol ref={listRef} className="max-h-[40vh] overflow-y-auto px-3 pt-1 pb-2 [mask-image:linear-gradient(to_bottom,transparent,#000_12px)]" aria-live="polite" aria-relevant="additions">
                             {entries.map((entry) => (
                                 <li key={entry.id} className="flex items-baseline gap-2 py-0.5 text-[12px] leading-snug">
                                     <span className="shrink-0 tabular-nums text-muted">{formatTime(entry.at)}</span>

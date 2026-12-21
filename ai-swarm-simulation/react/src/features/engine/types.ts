@@ -1,4 +1,4 @@
-import type { Agent, EntityKind, Post, Report, RoundSummary, Stance } from '@/features/model';
+import type { Agent, EntityKind, Post, Report, Research, RoundSummary, Stance } from '@/features/model';
 
 /** An entity as the engines hand it over, before it becomes a graph node. */
 export interface ExtractedEntity {
@@ -35,6 +35,8 @@ export interface RoundContext {
     /** Headlines the user injected since the previous round (god's-eye events). */
     readonly injectedEvents: readonly string[];
     readonly signal: AbortSignal;
+    /** What the research step found online, when tools were on. */
+    readonly research?: Research | null;
 }
 
 export interface RoundResult {
@@ -84,6 +86,12 @@ export interface SimulationEngine {
     readonly mergeInformation: (text: string, context: RoundContext) => Promise<WorldDelta>;
     /** Asks every agent the same question; each answers in character. */
     readonly survey: (question: string, context: RoundContext) => Promise<readonly SurveyAnswer[]>;
+    /**
+     * Looks up the real world behind the story with the enabled tools (links,
+     * web search, Wikipedia, MCP servers) before it is mapped. Absent when the
+     * engine has no tools; `null` when nothing useful was found.
+     */
+    readonly research?: (seed: string, question: string, signal: AbortSignal) => Promise<Research | null>;
 }
 
 /** Where engines report what they are doing (model calls, fallbacks), for the monitor. */
@@ -96,7 +104,3 @@ export interface EngineEvents {
     readonly modelDone: (label: string, modelId: string, ms: number, tokens: number, outcome: 'answered' | 'failed' | 'cancelled') => void;
 }
 
-/** Entity kinds that get a voice: they can author posts. */
-export function canSpeak(kind: EntityKind): boolean {
-    return kind === 'person' || kind === 'organization';
-}

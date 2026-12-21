@@ -41,9 +41,25 @@ function isSameWorld(a: WorldGraph, b: WorldGraph): boolean {
     return true;
 }
 
-/** Entity ids grouped by kind, for the legend's select-by-kind toggles. Value-stable: built on `selectWorld`. */
-export const selectIdsByKind = createSelector([selectWorld], (world): ReadonlyMap<EntityKind, readonly string[]> => {
+let idsByKindCache: { readonly ids: unknown; readonly byKind: ReadonlyMap<EntityKind, readonly string[]> } | null = null;
+
+/**
+ * Entity ids grouped by kind, for the legend's select-by-kind toggles.
+ * Recomputed only when membership changes (the adapter's `ids` array keeps its
+ * reference while cells only move), not on every layout frame. A node's kind
+ * is set when it is born.
+ */
+export function selectIdsByKind(state: RootState): ReadonlyMap<EntityKind, readonly string[]> {
+    const { ids } = state.cells;
+    if (idsByKindCache?.ids === ids) return idsByKindCache.byKind;
     const byKind = new Map<EntityKind, string[]>();
-    for (const entity of world.entities) byKind.set(entity.kind, [...(byKind.get(entity.kind) ?? []), entity.id]);
+    for (const id of ids) {
+        const cell = state.cells.entities[id];
+        if (cell?.type !== 'element') continue;
+        const group = byKind.get(cell.data.kind);
+        if (group) group.push(String(id));
+        else byKind.set(cell.data.kind, [String(id)]);
+    }
+    idsByKindCache = { ids, byKind };
     return byKind;
-});
+}

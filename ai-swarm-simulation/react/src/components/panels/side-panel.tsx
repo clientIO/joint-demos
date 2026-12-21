@@ -5,6 +5,7 @@ import { useAppSelector } from '@/store/store';
 import { SimulationMonitor } from '@/components/monitor/simulation-monitor';
 import { CastPanel } from './cast-panel';
 import { EntityInspector } from './entity-inspector';
+import { SelectionList } from './selection-list';
 import { FeedPanel } from './feed-panel';
 import { ReportPanel } from './report-panel';
 
@@ -20,11 +21,12 @@ interface SidePanelProps {
     readonly onSurvey: (question: string) => Promise<void>;
 }
 
-/** Right column: the social feed, the cast and the forecast; a selected node opens its dossier instead. */
+/** Right column: the social feed, the cast and the forecast; a selected node opens its dossier, a multi-selection its list. */
 export function SidePanel({ onInterview, onSurvey }: SidePanelProps) {
     const [tab, setTab] = useState<Tab>('feed');
     const { collection, selectCells } = useSelection();
     const selectedId = useCells<SwarmCell, CellId | undefined>(collection, (cells) => (cells.length === 1 ? cells[0].id : undefined));
+    const isMultiSelection = useCells<SwarmCell, boolean>(collection, (cells) => cells.filter((cell) => cell.type === 'element').length > 1);
     const latestForecastId = useAppSelector((state) => state.simulation.forecasts[0]?.id);
     const postCount = useAppSelector((state) => state.simulation.posts.length);
 
@@ -39,6 +41,8 @@ export function SidePanel({ onInterview, onSurvey }: SidePanelProps) {
         <aside className="flex h-full w-full flex-col border-l border-line bg-surface" aria-label="Simulation output">
             {selectedId !== undefined ? (
                 <EntityInspector entityId={selectedId} onBack={() => selectCells([])} onInterview={onInterview} />
+            ) : isMultiSelection ? (
+                <SelectionList />
             ) : (
                 <>
                     <div
@@ -66,7 +70,7 @@ export function SidePanel({ onInterview, onSurvey }: SidePanelProps) {
                                     tabIndex={isActive ? 0 : -1}
                                     aria-selected={isActive}
                                     aria-controls={isActive ? `panel-${item.id}` : undefined}
-                                    className={`pressable relative px-3 pt-1.5 pb-2.5 text-[13px] font-medium ${isActive ? 'text-ink' : 'text-muted hover:text-ink-2'}`}
+                                    className={`pressable relative rounded-md px-3 pt-1.5 pb-2.5 text-[13px] font-medium max-lg:min-h-11 ${isActive ? 'text-ink' : 'text-muted hover:text-ink-2'}`}
                                     onClick={() => setTab(item.id)}
                                 >
                                     {item.label}
@@ -77,7 +81,7 @@ export function SidePanel({ onInterview, onSurvey }: SidePanelProps) {
                             );
                         })}
                     </div>
-                    <div id={`panel-${tab}`} role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
+                    <div id={`panel-${tab}`} role="tabpanel" className="min-h-0 flex-1 overflow-y-auto pb-6">
                         {tab === 'feed' ? <FeedPanel /> : tab === 'cast' ? <CastPanel onSurvey={onSurvey} /> : <ReportPanel />}
                     </div>
                 </>
