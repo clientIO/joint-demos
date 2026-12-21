@@ -47,6 +47,14 @@
         "height": 800
       }
     },
+    "ai-swarm-simulation": {
+      "variant": "react",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "skipScreenshotComparison": true
+    },
     "force-directed-layout": {
       "screenshotThreshold": 5
     },

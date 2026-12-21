@@ -1,0 +1,297 @@
+@import "tailwindcss";
+@import "@joint/react-plus/styles.css" layer(components);
+
+@custom-variant dark (&:is(.dark *));
+
+/* ---------------------------------------------------------------------------
+   Tokens. Palette lifted from the JointJS demo-badge design system: a cool
+   navy-tinted paper, one ink, the JointJS red as the single accent. Entity
+   kinds get a muted categorical set (hue-separated, equal lightness in oklch).
+   --------------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+  --radius: 12px;
+
+  --paper: #f1f5f7;
+  --surface: #ffffff;
+  --surface-2: #e8eff3;
+  --surface-3: #dde5ed;
+  --ink: #131e29;
+  --ink-2: #3c4e5c;
+  --muted: #55697a;
+  --line: #d2dfe7;
+  --line-strong: #b7c8d4;
+  --accent: #ed2637;
+  --accent-ink: #c41626;
+  /* Filled controls with white text need a deeper red than the accent (≥ 4.5:1). */
+  --accent-fill: #c8182a;
+  --accent-soft: color-mix(in oklch, var(--accent) 12%, transparent);
+  --pass: #1f9d6b;
+  --warn: #c77a00;
+  --canvas: #fbfcfd;
+  --canvas-dot: #d7e0e7;
+
+  /* Entity kinds */
+  --kind-person: oklch(0.62 0.15 250);
+  --kind-organization: oklch(0.6 0.13 300);
+  --kind-place: oklch(0.6 0.12 160);
+  --kind-event: oklch(0.65 0.16 55);
+  --kind-topic: oklch(0.58 0.11 200);
+  --kind-asset: oklch(0.62 0.13 95);
+
+  /* Stance of an agent (bullish / neutral / bearish on the scenario) */
+  --stance-for: #1f9d6b;
+  --stance-against: #ed2637;
+  --stance-neutral: #879baa;
+
+  --shadow-float:
+    0 1px 2px rgba(19, 30, 41, 0.06),
+    0 12px 32px -16px rgba(19, 30, 41, 0.28);
+
+  /* JointJS+ widgets follow the tokens */
+  --jj-color-primary: var(--accent);
+  /* Transparent so the section's dot grid shows through scroller and paper. */
+  --jj-paper-color: transparent;
+  --jj-paper-grid-color: var(--canvas-dot);
+  --jj-paper-scroller-background: transparent;
+  --jj-link-color: color-mix(in oklch, var(--ink-2) 42%, transparent);
+  --jj-link-hover-color: var(--ink-2);
+  --jj-link-width: 1.5;
+  --jj-selection-wrapper-color: var(--accent);
+  --jj-selection-wrapper-width: 1.5px;
+  --jj-selection-wrapper-radius: 999px;
+  --jj-selection-handle-color: var(--accent);
+  --jj-selection-selected-element-border-color: var(--accent);
+  --jj-selection-selected-link-color: var(--accent);
+  --jj-selection-region-border-color: var(--accent);
+  --jj-selection-region-fill: var(--accent);
+  --jj-nav-background: var(--surface);
+  --jj-nav-element-color: var(--line-strong);
+  --jj-nav-element-border-color: transparent;
+  --jj-nav-link-color: var(--line);
+  --jj-nav-viewport-fill-color: color-mix(in oklch, var(--accent) 8%, transparent);
+  --jj-nav-viewport-border-color: var(--accent);
+}
+
+.dark {
+  color-scheme: dark;
+  --paper: #0c141c;
+  --surface: #141f2a;
+  --surface-2: #1b2833;
+  --surface-3: #26353f;
+  --ink: #e6eff4;
+  --ink-2: #c1cfda;
+  --muted: #8ca1b1;
+  --line: #26353f;
+  --line-strong: #384a57;
+  --accent: #ff4e5c;
+  --accent-ink: #ff7079;
+  --accent-fill: #d92032;
+  --pass: #3ecf96;
+  --warn: #e5a33a;
+  --canvas: #0b1319;
+  --canvas-dot: #1e2c38;
+
+  --kind-person: oklch(0.74 0.13 250);
+  --kind-organization: oklch(0.74 0.12 300);
+  --kind-place: oklch(0.74 0.11 160);
+  --kind-event: oklch(0.76 0.14 55);
+  --kind-topic: oklch(0.72 0.1 200);
+  --kind-asset: oklch(0.76 0.12 95);
+
+  --stance-for: #3ecf96;
+  --stance-against: #ff4e5c;
+  --stance-neutral: #6f8494;
+
+  --shadow-float:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 14px 36px -18px rgba(0, 0, 0, 0.8);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-fill: var(--accent-fill);
+  --color-accent-soft: var(--accent-soft);
+  --color-pass: var(--pass);
+  --color-warn: var(--warn);
+  --color-canvas: var(--canvas);
+  --color-kind-person: var(--kind-person);
+  --color-kind-organization: var(--kind-organization);
+  --color-kind-place: var(--kind-place);
+  --color-kind-event: var(--kind-event);
+  --color-kind-topic: var(--kind-topic);
+  --color-kind-asset: var(--kind-asset);
+  --color-stance-for: var(--stance-for);
+  --color-stance-against: var(--stance-against);
+  --color-stance-neutral: var(--stance-neutral);
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-sm: calc(var(--radius) - 8px);
+  --shadow-float: var(--shadow-float);
+  /* The Apple look is the system face itself; no webfont request. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --animate-rise: rise 220ms var(--ease-out) both;
+  --animate-pulse-ring: pulse-ring 1.6s var(--ease-out) infinite;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes pulse-ring {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+
+@layer base {
+  * { border-color: var(--color-line); }
+  html, body, #root { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+    overflow: hidden;
+    text-rendering: optimizeLegibility;
+  }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  button { font: inherit; color: inherit; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Dot grid canvas, same as the badge design frames, with a faint vignette behind the cluster. */
+.canvas-dots {
+  --paper-scale: 1;
+  background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(60% 55% at 50% 50%, color-mix(in oklch, var(--color-ink) 4%, transparent), transparent 70%),
+    radial-gradient(var(--canvas-dot) 1px, transparent 1px);
+  background-size: 100% 100%, 18px 18px;
+}
+
+/* Monitor fold: grid-rows transition (no height animation), opacity follows. */
+.monitor-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 260ms var(--ease-out), opacity 180ms var(--ease-out);
+}
+.monitor-fold[data-open] { grid-template-rows: 1fr; opacity: 1; }
+.monitor-fold > div { overflow: hidden; }
+
+/* Phones: 16px fields stop iOS Safari from zooming the page on focus. */
+@media (max-width: 1023px) {
+  textarea, select, input:not([type='range'], [type='checkbox'], [type='radio']) { font-size: 16px; }
+}
+
+/* Header buttons from files this pass does not own (theme toggle) still get a thumb-sized target. */
+@media (max-width: 1023px) {
+  header button { min-width: 44px; min-height: 44px; }
+}
+
+/* Pressable: instant physical feedback (animate skill: 100–160ms, ease-out). */
+.pressable { transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out); }
+.pressable:active { transform: scale(0.97); }
+
+/* Views entering the viewport (virtual rendering) or the world (a birth) fade in;
+   leaving views are unmounted past the viewport margin, so nothing pops in sight. */
+@keyframes view-mount { from { opacity: 0; } }
+.joint-element, .joint-link { animation: view-mount 260ms var(--ease-out) both; }
+
+/* ---------------------------------------------------------------------------
+   Canvas: entity nodes, pulses, link labels and travelling tokens.
+   The node's kind colour arrives as `currentColor` from the <g style>.
+   --------------------------------------------------------------------------- */
+.entity-node { cursor: grab; }
+.entity-disc {
+  fill: var(--color-surface);
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-opacity: 0.55;
+  transition: stroke-width 160ms var(--ease-out), stroke-opacity 160ms var(--ease-out);
+}
+.entity-disc--agent { stroke-width: 2.5; stroke-opacity: 1; fill: color-mix(in oklch, currentColor 10%, var(--color-surface)); }
+.joint-element:hover .entity-disc { stroke-opacity: 1; stroke-width: 3; }
+.entity-initials { fill: currentColor; font-family: var(--font-sans); letter-spacing: -0.02em; pointer-events: none; }
+.entity-disc:not(.entity-disc--agent) + .entity-initials { fill: color-mix(in oklch, currentColor 70%, var(--color-ink)); }
+.entity-label {
+  fill: var(--color-ink);
+  font-family: var(--font-sans);
+  pointer-events: none;
+  /* Counter-scale with the zoom so names stay ≥ 11px on screen, with a canvas halo for overlaps. */
+  font-size: clamp(12px, calc(12px / var(--paper-scale, 1)), 22px);
+  paint-order: stroke;
+  stroke: var(--color-canvas);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.entity-stance { stroke: var(--color-surface); stroke-width: 2; }
+.entity-count rect { fill: var(--color-ink); }
+.entity-count text { fill: var(--color-paper); font-family: var(--font-sans); }
+.entity-selected-ring {
+  fill: color-mix(in oklch, var(--color-accent) 10%, transparent);
+  stroke: var(--color-accent);
+  stroke-width: 2.5;
+}
+.entity-pulse {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pulse-ring 1.6s var(--ease-out) 2 forwards;
+  pointer-events: none;
+}
+
+.relation-token circle { fill: var(--color-accent); }
+.relation-token-halo { fill: var(--color-accent); }
+
+/* Ties born in the conversation take their camp's colour. */
+.link-rallied .jj-link-line { stroke: color-mix(in oklch, var(--stance-for) 55%, transparent); }
+.link-clashed .jj-link-line { stroke: color-mix(in oklch, var(--stance-against) 55%, transparent); }
+
+/* Fact labels stay quiet until the link is hovered or an end is selected. */
+.jj-link-label, .jj-link-label-bg { transition: opacity 160ms var(--ease-out); opacity: 0; }
+.joint-link:hover .jj-link-label, .joint-link:hover .jj-link-label-bg,
+.joint-link.jj-is-selected .jj-link-label, .joint-link.jj-is-selected .jj-link-label-bg { opacity: 1; }
+:root {
+  --jj-link-label-color: var(--ink-2);
+  --jj-link-label-bg-color: var(--surface);
+  --jj-link-label-border-color: var(--line);
+  --jj-link-label-font-family: var(--font-sans);
+  --jj-link-label-font-size: clamp(11px, calc(11px / var(--paper-scale, 1)), 20px);
+  --jj-link-label-border-radius: 6px;
+}
+
+/* Forecast markdown */
+.report-md { font-size: 13.5px; line-height: 1.55; color: var(--color-ink); }
+.report-md p { margin: 0 0 0.75em; }
+.report-md h1, .report-md h2, .report-md h3 { margin: 1.1em 0 0.4em; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; color: var(--color-ink); }
+.report-md > :first-child { margin-top: 0; }
+.report-md strong { font-weight: 600; }
+.report-md blockquote { margin: 0.5em 0 0.9em; padding: 0.55em 0.9em; border-left: 3px solid var(--color-accent); background: var(--color-surface-2); border-radius: 0 8px 8px 0; font-style: italic; color: var(--color-ink-2); }
+.report-md blockquote p { margin: 0; }
+.report-md ul, .report-md ol { padding-left: 1.2em; margin: 0 0 0.75em; }
