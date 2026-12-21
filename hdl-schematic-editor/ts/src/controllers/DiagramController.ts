@@ -3,7 +3,7 @@ import { Controller } from '../system/controllers';
 // Diagram
 import { State } from '../const';
 import { appConfig } from '../configs';
-import { Node, Edge, HdlNode, HdlCell } from '../diagram/models';
+import { Node, Edge, Trunk, HdlNode, HdlCell } from '../diagram/models';
 import { addEffect, removeEffect, removeCellEffect, Effect } from '../diagram/effects';
 // Actions
 import { openPortMenu, openPaperMenu, openChangeCellPicker } from '../actions/menu-actions';
@@ -11,7 +11,7 @@ import { addNodeHoverTools, addEdgeHoverTools, removeCellTools } from '../action
 import { selectModel } from '../actions/selection-actions';
 import { loadYosysJSON, storeNodePositions } from '../actions/diagram-actions';
 import { openMessageDialog } from '../actions/dialog-actions';
-import { getNetEdges } from '../actions/wire-actions';
+import { getNetEdges, getNetDataEdges } from '../actions/wire-actions';
 // Utils
 import { isToolElement, scheduleToolsRemoval, cancelToolsRemoval } from '../diagram/tools/utils';
 
@@ -139,6 +139,11 @@ function onCellUnhighlight(_app: App, _cellView: dia.CellView, node: SVGElement,
 function onLinkPointerClick(app: App, linkView: dia.LinkView, evt: dia.Event) {
     const link = linkView.model;
 
+    if (link instanceof Trunk) {
+        // The trunk is shared by the wires of the net: select them all
+        app.selection.collection.reset(getNetDataEdges(app, link));
+        return;
+    }
     if (link instanceof Edge) {
         selectModel(app, link, { cherryPick: evt.ctrlKey || evt.metaKey });
     }
@@ -151,7 +156,10 @@ function onLinkMouseEnter(app: App, linkView: dia.LinkView) {
     // The pointer is coming back from the wire tools (they are still there)
     if (linkView.hasTools()) return;
 
-    addEdgeHoverTools(app, linkView as dia.LinkView<Edge>, () => hideLinkHover(app, linkView));
+    // A cell can be inserted on a wire of the data (not on the trunk shared by the wires)
+    if (!(link instanceof Trunk)) {
+        addEdgeHoverTools(app, linkView as dia.LinkView<Edge>, () => hideLinkHover(app, linkView));
+    }
     // Highlight the whole net (all wires driven by the same port)
     getNetEdges(app, link).forEach(edge => {
         const edgeView = paper.findViewByModel(edge);

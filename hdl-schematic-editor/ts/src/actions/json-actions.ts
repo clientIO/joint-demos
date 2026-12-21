@@ -3,6 +3,7 @@ import { HdlNode } from '../diagram/models';
 
 import type { App } from '../app';
 import type { Model } from '../diagram/types';
+import type { Edge } from '../diagram/models';
 
 /**
  * Renders the current Yosys JSON in the JSON panel.
@@ -30,12 +31,13 @@ function getModelJSONPath(app: App, model: Model): string | null {
 
     if (model.isLink()) {
         // A wire is represented by the net of its source port
-        const source = model.getSourceElement();
+        const { id: sourceId, port: sourcePort } = (model as Edge).getNetSource();
+        const source = sourceId ? app.graph.getCell(sourceId) : null;
         if (!source) return null;
         if (source.get('type') === NodeTypes.Input) {
             return `${modulePath}/ports/${source.get(Attribute.Name)}`;
         }
-        const netName = (source.get(Attribute.NetNames) || {})[model.source().port as string];
+        const netName = (source.get(Attribute.NetNames) || {})[sourcePort as string];
         return netName ? `${modulePath}/netnames/${netName}` : null;
     }
 

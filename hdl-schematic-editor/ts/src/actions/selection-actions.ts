@@ -47,9 +47,10 @@ export function removeSelectedModels(app: App) {
     diagramData.runInBatch('remove-selection', () => {
         // Remove edges first to avoid dangling references
         selectedEdges.forEach((edge) => {
+            const netSource = edge.getNetSource();
             diagramData.removeEdge({
-                id: edge.source().id!,
-                portId: edge.source().port as string | undefined
+                id: netSource.id!,
+                portId: netSource.port as string | undefined
             }, {
                 id: edge.target().id!,
                 portId: edge.target().port as string | undefined

@@ -8,7 +8,7 @@ import type { App } from '../app';
 /**
  * NetlistController keeps the derived views of the netlist up to date:
  * - the wire widths and the Yosys JSON every time the diagram is rebuilt,
- * - the junction points and the bus width labels every time the wires are rerouted.
+ * - the bus width labels every time the wires are rerouted.
  */
 export default class NetlistController extends Controller<[App]> {
 

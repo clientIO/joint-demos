@@ -7,7 +7,7 @@ import { getCellPorts } from '../../yosys/export';
 import type { dia } from '@joint/plus';
 import type Diagram from '../Diagram';
 import type { DiagramJSON, EdgeData, NodeData } from '../types';
-import type { Node } from '../models';
+import type { Edge, Node } from '../models';
 import type { PortDirection } from '../../registry';
 
 /**
@@ -124,7 +124,8 @@ export function prependNodeToPort(diagram: Diagram, data: NodeData, targetNode: 
 export function insertNodeOnEdge(diagram: Diagram, data: NodeData, link: dia.Link): Node {
     const { diagramData, graph } = diagram;
 
-    const { id: sourceId, port: sourcePort } = link.source();
+    // The edge of the diagram data (the link may start at the junction of the source port)
+    const { id: sourceId, port: sourcePort } = (link as Edge).getNetSource();
     const { id: targetId, port: targetPort } = link.target();
     if (!sourceId || !targetId) {
         throw new Error('Link must have both source and target nodes');

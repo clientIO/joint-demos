@@ -1,6 +1,6 @@
 import { mvc } from '@joint/plus';
 import { initAvoidRouter } from '@joint/router-avoid';
-import { Edge } from '../diagram/models';
+import { Edge, Junction } from '../diagram/models';
 import { snapToGrid } from '../diagram/data/manipulation';
 import { LAYOUT_BATCH_NAME } from '../diagram/const';
 
@@ -40,6 +40,11 @@ export async function startAvoidRouter(graph: dia.Graph): Promise<RouterService>
         libavoidFilePath: 'libavoid.wasm',
         // Route the wires only (e.g. not the temporary link of a connection being drawn)
         trackLink: ({ link }) => link instanceof Edge,
+        // The wires of a net split at its junction. The junction is not an obstacle,
+        // the router moves it to the position libavoid recommends (on the shortest
+        // paths to the wire ends) and routes the wires to it.
+        // Experimental (unreleased) API, see the README.
+        experimental_isJunction: ({ element }) => element instanceof Junction,
         // Align the bends of the routes to the paper grid. The routes are orthogonal
         // and the pins are on the grid, so rounding the coordinates of all bends keeps
         // the segments horizontal or vertical (and on the grid lines).
@@ -55,9 +60,8 @@ export async function startAvoidRouter(graph: dia.Graph): Promise<RouterService>
     const provider = (routerService as unknown as { provider?: AvoidProviderInternals }).provider;
     const avoid = provider?.getAvoidInstance?.();
     if (avoid && provider?.avoidRouter) {
-        // The wires of a net (connected to the same output port) are not nudged apart,
-        // so they leave the port along a shared path (like a hyperedge) and the junction
-        // points can be drawn where they split.
+        // The wires of a net (connected to the same junction) are not nudged apart,
+        // so they leave the junction along a shared path instead of parallel lines.
         provider.avoidRouter.setRoutingOption(avoid.RoutingOption.nudgeSharedPathsWithCommonEndPoint, false);
         // The segments connected to the pins are not nudged either,
         // otherwise the wire ends would be moved away from the pins.

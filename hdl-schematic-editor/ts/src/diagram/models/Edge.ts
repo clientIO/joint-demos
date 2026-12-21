@@ -11,7 +11,6 @@ export interface EdgeAttributes extends SystemEdgeAttributes {
     [Attribute.BusWidth]?: number;
     [Attribute.WidthMismatch]?: boolean;
     [Attribute.BusLabelDistance]?: number;
-    [Attribute.JunctionPoints]?: dia.Point[];
 }
 
 /** SVG markup for the edge */
@@ -34,10 +33,6 @@ const edgeMarkup = util.svg/* xml */`
     <path @selector="line"
         stroke-linejoin="round"
         fill="none"
-        pointer-events="none"
-    />
-    <path @selector="junctions"
-        stroke="none"
         pointer-events="none"
     />
 `;
@@ -88,7 +83,6 @@ export default class Edge extends SystemEdge<EdgeAttributes> {
             [Attribute.Selectable]: true,
             [Attribute.BusWidth]: 1,
             [Attribute.WidthMismatch]: false,
-            [Attribute.JunctionPoints]: [],
             attrs: {
                 line: {
                     connection: true,
@@ -102,9 +96,6 @@ export default class Edge extends SystemEdge<EdgeAttributes> {
                     connection: true,
                     // An extra buffer around the edge for easier interaction
                     strokeWidth: WRAPPER_WIDTH,
-                },
-                junctions: {
-                    fill: Theme.WireColor,
                 }
             }
         };
@@ -115,9 +106,7 @@ export default class Edge extends SystemEdge<EdgeAttributes> {
     initialize(attributes: EdgeAttributes, options: dia.Cell.Options): void {
         super.initialize(attributes, options);
         this.updateWire();
-        this.updateJunctions();
         this.on(`change:${Attribute.BusWidth} change:${Attribute.WidthMismatch} change:${Attribute.BusLabelDistance}`, () => this.updateWire());
-        this.on(`change:${Attribute.JunctionPoints}`, () => this.updateJunctions());
     }
 
     getBusWidth(): number {
@@ -190,9 +179,6 @@ export default class Edge extends SystemEdge<EdgeAttributes> {
             },
             wrapper: {
                 dataTooltip: mismatch ? 'The connected ports have different widths' : null,
-            },
-            junctions: {
-                fill: color
             }
         });
         this.labels(showLabel ? [{
@@ -229,17 +215,6 @@ export default class Edge extends SystemEdge<EdgeAttributes> {
                 }
             }
         }] : []);
-        // The junction size depends on the wire width
-        this.updateJunctions();
-    }
-
-    protected updateJunctions() {
-        const points: dia.Point[] = this.get(Attribute.JunctionPoints) || [];
-        const r = this.isBus() ? Theme.BusJunctionRadius : Theme.JunctionRadius;
-        // Circles drawn as two arcs
-        const d = points.map(({ x, y }) => `M ${x - r} ${y} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0`).join(' ');
-        this.attr(['junctions', 'd'], d || 'M 0 0');
-        this.attr(['junctions', 'display'], d ? 'block' : 'none');
     }
 
     getInspectorConfig(): InspectorConfig {

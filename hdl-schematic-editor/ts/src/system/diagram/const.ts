@@ -24,7 +24,8 @@ export const Attribute = {
      */
     PartitionIndex: 'partitionIndex',
     /**
-     * Junction points of the edge computed by the layout (absolute coordinates).
+     * The node port the edge comes from in the diagram data (`{ id, port }`).
+     * An edge of a port with several edges starts at the junction of the port instead.
      */
-    JunctionPoints: 'junctionPoints',
+    NetSource: 'netSource',
 } as const;

@@ -157,10 +157,11 @@ export function removeModel(app: App, model: Model) {
  */
 export function removeEdge(app: App, edge: Edge) {
     const { diagramData } = app;
+    const netSource = edge.getNetSource();
 
     diagramData.removeEdge({
-        id: edge.source().id!,
-        portId: edge.source().port as string | undefined
+        id: netSource.id!,
+        portId: netSource.port as string | undefined
     }, {
         id: edge.target().id!,
         portId: edge.target().port as string | undefined

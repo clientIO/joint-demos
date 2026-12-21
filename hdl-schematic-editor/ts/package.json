@@ -13,7 +13,7 @@
   "dependencies": {
     "@joint/layout-elk": "4.3.5",
     "@joint/plus": "4.3.5",
-    "@joint/router-avoid": "4.3.5"
+    "@joint/router-avoid": "file:vendor/joint-router-avoid-4.3.5-junctions.0.tgz"
   },
   "devDependencies": {
     "concurrently": "4.1.0",

@@ -1,6 +1,7 @@
 import { dia, util } from '@joint/plus';
 import { Attribute } from '../const';
 import { config } from '../../configs/system';
+import { SystemJunction } from '../models';
 
 import type { SystemEdge } from '../models';
 import type { DiagramCells } from './types';
@@ -28,7 +29,12 @@ export function extractGraphCells(graph: dia.Graph, nodeIds?: dia.Cell.ID[]): Di
     let elements = graph.getElements();
     if (nodeIds) {
         const nodeIndices = new Map(nodeIds.map((id, index) => [`${id}`, index]));
-        elements = util.sortBy(elements, element => nodeIndices.get(`${element.id}`) ?? Infinity);
+        elements = util.sortBy(elements, (element) => {
+            // A junction is not in the data, it follows the node of its net
+            const nodeId = SystemJunction.isJunction(element) ? element.get(Attribute.NetSource)?.id : element.id;
+            const index = nodeIndices.get(`${nodeId}`) ?? Infinity;
+            return SystemJunction.isJunction(element) ? index + 0.5 : index;
+        });
     }
 
     elements.forEach(element => {

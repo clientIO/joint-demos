@@ -10,3 +10,5 @@ export { default as Register } from './Register';
 export { Split, Join } from './Bus';
 export { default as Block } from './Block';
 export { default as Edge } from './Edge';
+export { default as Trunk } from './Trunk';
+export { default as Junction } from './Junction';

@@ -1,6 +1,6 @@
 import { shapes as defaultCellNamespace, util } from '@joint/plus';
 import { systemModelNamespace } from '../system/diagram/namespaces';
-import { Input, Output, Constant, Gate, Operator, Mux, Register, Split, Join, Block, Edge } from './models';
+import { Input, Output, Constant, Gate, Operator, Mux, Register, Split, Join, Block, Edge, Trunk, Junction } from './models';
 
 /**
  * Models for the application shapes
@@ -23,6 +23,8 @@ export const applicationModelNamespace = {
  */
 export const systemModelOverrides = {
     [Edge.type]: Edge,
+    [Trunk.type]: Trunk,
+    [Junction.type]: Junction,
 };
 
 /**
