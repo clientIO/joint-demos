@@ -1,15 +1,21 @@
-import { dia, highlighters, shapes } from '@joint/core';
+import { dia, highlighters, shapes, V } from '@joint/core';
 import { generate } from './generate';
-import { centerRanks, getRank, layoutRanked } from './layout';
+import { centerRanks, getRank, getRankSpan, layoutRanked } from './layout';
 
 import type { connectors } from '@joint/core';
+import type { DirectedGraph } from '@joint/layout-directed-graph';
 import type { ElementData, LinkData } from './generate';
 
 import './styles.css';
 
 const ELEMENT_WIDTH = 80;
 const ELEMENT_HEIGHT = 36;
-const HEADER_GAP = 24;
+// The room for the rank headers at the top of the paper and their font size (in pixels on the screen).
+const HEADER_HEIGHT = 36;
+const HEADER_FONT_SIZE = 14;
+// The room a header needs, in multiples of its font size.
+const HEADER_EM_WIDTH = 5;
+const PADDING = 40;
 // The length of the arrowhead; links end this far from the target, the arrowhead fills the rest.
 const MARKER_SIZE = 8;
 
@@ -35,23 +41,24 @@ const paper = new dia.Paper({
 
 const seedInput = document.getElementById('seed') as HTMLInputElement;
 const randomizeButton = document.getElementById('randomize') as HTMLButtonElement;
-const rangeInputs = ['ranks', 'elements', 'links'].map((id) => {
+const rangeInputs = ['ranks', 'empty-ranks', 'empty-rank-size', 'elements', 'links', 'backward-links'].map((id) => {
     return document.getElementById(id) as HTMLInputElement;
 });
-const [ranksInput, elementsInput, linksInput] = rangeInputs;
+const [ranksInput, emptyRanksInput, emptyRankSizeInput, elementsInput, linksInput, backwardLinksInput] = rangeInputs;
 const jumpLinkRoomInput = document.getElementById('jump-link-room') as HTMLInputElement;
 const centerRanksInput = document.getElementById('center-ranks') as HTMLInputElement;
 const curvatureInput = document.getElementById('curvature') as HTMLInputElement;
 
 // The curvature scales the length of the curve's end tangents (connector defaults: 0.6 and 80).
 // Shorter tangents give a straighter middle.
-function getConnector(): connectors.ConnectorJSON {
+// A backward link leaves its source to the left and enters its target from the right.
+function getConnector(backward: boolean): connectors.ConnectorJSON {
     const curvature = Number(curvatureInput.value);
     return {
         name: 'curve',
         args: {
-            sourceDirection: 'right',
-            targetDirection: 'left',
+            sourceDirection: backward ? 'left' : 'right',
+            targetDirection: backward ? 'right' : 'left',
             distanceCoefficient: curvature,
             angleTangentCoefficient: 40 * curvature
         }
@@ -91,7 +98,6 @@ function createLink({ source, target }: LinkData): dia.Link {
             anchor: { name: 'midSide', args: { mode: 'horizontal', padding: MARKER_SIZE }}
         },
         z: 1,
-        connector: getConnector(),
         attrs: {
             line: {
                 stroke: '#8a90a6',
@@ -106,32 +112,76 @@ function createLink({ source, target }: LinkData): dia.Link {
     });
 }
 
-// A label above the column of each rank.
-function createRankHeaders(): dia.Element[] {
-    const elements = graph.getElements();
-    if (elements.length === 0) {
-        return [];
-    }
-    const top = Math.min(...elements.map((element) => element.position().y));
+// A link to an earlier rank.
+function isBackward(link: dia.Link): boolean {
+    return getRankSpan(link) < 0;
+}
+
+// The backward links are dashed and drawn below the other links.
+function styleLinks() {
+    graph.getLinks().forEach((link) => {
+        const backward = isBackward(link);
+        link.connector(getConnector(backward));
+        if (backward) {
+            link.set('z', 0);
+            link.attr('line/strokeDasharray', '6 4');
+        }
+    });
+}
+
+// The swimlanes and the headers of the ranks are plain SVG,
+// drawn behind the cells in the back layer of the paper.
+const vRanks = V('g', { class: 'ranked-ranks' });
+vRanks.appendTo(paper.getLayerView(dia.Paper.Layers.BACK).el);
+
+// The ranks returned by the layout, the empty ones included.
+let ranks: DirectedGraph.Rank[] = [];
+
+// Draws a lane for every rank over the whole height of the paper and a header at its top.
+function drawRanks() {
+    const area = paper.getArea();
+    // The headers keep their size and their distance from the top of the paper at any scale,
+    // unless the narrowest lane is too small for them.
+    const { sy: scale } = paper.scale();
+    // The first and the last lane are extended to the border of the paper.
+    const lanes = ranks.map(({ start, end }, index) => ({
+        start: (index === 0) ? Math.min(area.x, start) : start,
+        end: (index === ranks.length - 1) ? Math.max(area.x + area.width, end) : end
+    }));
+    const minLaneSize = Math.min(...lanes.map(({ start, end }) => end - start));
+    const fontSize = Math.min(HEADER_FONT_SIZE, minLaneSize * scale / HEADER_EM_WIDTH);
+    // The headers are centered above the elements of the rank.
     const columns = new Map<number, number>();
-    elements.forEach((element) => {
+    graph.getElements().forEach((element) => {
         columns.set(getRank(element), element.getBBox().center().x);
     });
-    return Array.from(columns, ([rank, x]) => new shapes.standard.Rectangle({
-        header: true,
-        position: { x: x - ELEMENT_WIDTH / 2, y: top - HEADER_GAP - ELEMENT_HEIGHT },
-        size: { width: ELEMENT_WIDTH, height: ELEMENT_HEIGHT },
-        attrs: {
-            body: { fill: 'none', stroke: 'none' },
-            label: {
-                text: `Rank ${rank + 1}`,
-                fill: '#475569',
-                fontSize: 14,
-                fontWeight: 600,
-                fontFamily: 'sans-serif'
-            }
-        }
-    }));
+    const vLanes: V[] = [];
+    const vHeaders: V[] = [];
+    ranks.forEach(({ rank, start, end, empty }, index) => {
+        const lane = lanes[index];
+        const vLane = V('rect', {
+            x: lane.start,
+            y: area.y,
+            width: lane.end - lane.start,
+            height: area.height
+        });
+        vLane.addClass('ranked-lane');
+        vLane.toggleClass('ranked-lane-odd', index % 2 === 1);
+        vLane.toggleClass('ranked-lane-empty', empty);
+        vLanes.push(vLane);
+
+        const vHeader = V('text', {
+            x: columns.get(rank) ?? (start + end) / 2,
+            y: area.y + (HEADER_HEIGHT / 2) / scale,
+            'font-size': fontSize / scale
+        });
+        vHeader.addClass('ranked-header');
+        vHeader.toggleClass('ranked-header-empty', empty);
+        vHeader.text(`Rank ${rank + 1}`);
+        vHeaders.push(vHeader);
+    });
+    // The headers are drawn over all the lanes.
+    vRanks.empty().append([...vLanes, ...vHeaders]);
 }
 
 function updateOutputs() {
@@ -146,25 +196,36 @@ function build() {
     const { elements, links } = generate({
         seed: Number(seedInput.value),
         rankCount: Number(ranksInput.value),
+        emptyRankCount: Number(emptyRanksInput.value),
         elementCount: Number(elementsInput.value),
-        linkCount: Number(linksInput.value)
+        linkCount: Number(linksInput.value),
+        backwardLinkCount: Number(backwardLinksInput.value)
     });
     graph.resetCells([
         ...elements.map(createElement),
         ...links.map(createLink)
     ]);
-    layoutRanked(graph, { jumpLinkRoom: jumpLinkRoomInput.checked });
+    styleLinks();
+    ranks = layoutRanked(graph, {
+        emptyRankSize: Number(emptyRankSizeInput.value),
+        jumpLinkRoom: jumpLinkRoomInput.checked
+    });
     if (centerRanksInput.checked) {
         centerRanks(graph);
     }
-    graph.addCells(createRankHeaders());
+    fit();
+}
+
+// Fits the diagram into the paper below the rank headers and draws the ranks over the visible area.
+function fit() {
     paper.transformToFitContent({
-        padding: 40,
+        padding: { top: PADDING + HEADER_HEIGHT, right: PADDING, bottom: PADDING, left: PADDING },
         maxScale: 1,
         useModelGeometry: true,
         horizontalAlign: 'middle',
         verticalAlign: 'middle'
     });
+    drawRanks();
 }
 
 const SELECTED_HIGHLIGHT = 'ranked-selected';
@@ -200,7 +261,7 @@ function highlight(element: dia.Element) {
         });
     });
     graph.getCells().forEach((cell) => {
-        if (related.has(cell) || cell.get('header')) {
+        if (related.has(cell)) {
             return;
         }
         highlighters.addClass.add(cell.findView(paper), 'root', DIMMED_HIGHLIGHT, {
@@ -209,14 +270,10 @@ function highlight(element: dia.Element) {
     });
 }
 
-paper.on('element:pointerclick', (elementView: dia.ElementView) => {
-    const element = elementView.model;
-    if (element.get('header')) {
-        return;
-    }
-    highlight(element);
-});
+paper.on('element:pointerclick', (elementView: dia.ElementView) => highlight(elementView.model));
 paper.on('blank:pointerclick', () => clearHighlight());
+
+window.addEventListener('resize', () => fit());
 
 seedInput.addEventListener('input', () => build());
 rangeInputs.forEach((input) => input.addEventListener('input', () => build()));
@@ -224,8 +281,7 @@ jumpLinkRoomInput.addEventListener('change', () => build());
 centerRanksInput.addEventListener('change', () => build());
 curvatureInput.addEventListener('input', () => {
     updateOutputs();
-    const connector = getConnector();
-    graph.getLinks().forEach((link) => link.connector(connector));
+    graph.getLinks().forEach((link) => link.connector(getConnector(isBackward(link))));
 });
 randomizeButton.addEventListener('click', () => {
     seedInput.value = String(1 + Math.floor(Math.random() * 99999));

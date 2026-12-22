@@ -66,3 +66,29 @@ body {
     stroke: #0f172a;
     stroke-width: 2.5;
 }
+
+.ranked-lane {
+    fill: #f8fafc;
+    stroke: #e2e8f0;
+}
+
+.ranked-lane-odd {
+    fill: #f1f5f9;
+}
+
+.ranked-lane-empty {
+    stroke-dasharray: 4 3;
+}
+
+.ranked-header {
+    fill: #475569;
+    font-weight: 600;
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+}
+
+.ranked-header-empty {
+    font-weight: 400;
+    font-style: italic;
+}
