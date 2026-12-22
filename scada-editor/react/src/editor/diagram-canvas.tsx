@@ -185,8 +185,9 @@ function FitView({ version, isRunning, isScreenShown }: FitViewProps) {
             }
             zoomToFit(isRunning ? RUN_FIT_OPTIONS : FIT_OPTIONS);
         };
-        // WORKAROUND (@joint/react-plus 4.3.4): `<Overlay>` re-renders on a zoom with `flushSync()`, which React
-        // does not do inside an effect (an error in the console for each overlay): the view is fitted right after it.
+        // WORKAROUND (@joint/react-plus 4.3.5, https://github.com/clientIO/joint-plus/issues/1028): `<Overlay>`
+        // re-renders on a zoom with `flushSync()`, which React does not do inside an effect (an error in the console
+        // for each overlay): the view is fitted right after it.
         let isCancelled = false;
         queueMicrotask(() => !isCancelled && fit());
         return () => {

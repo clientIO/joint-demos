@@ -14,8 +14,8 @@
         "test:unit": "vitest run"
     },
     "dependencies": {
-        "@joint/plus": "4.3.4",
-        "@joint/react-plus": "4.3.4",
+        "@joint/plus": "4.3.5",
+        "@joint/react-plus": "4.3.5",
         "lucide-react": "^1.20.0",
         "react": "^19.2.7",
         "react-dom": "^19.2.7"

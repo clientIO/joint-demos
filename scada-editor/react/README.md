@@ -47,3 +47,7 @@ The React version of the TypeScript SCADA editor (`../ts`), feature for feature:
 - **Files** - `src/files/`: the diagram file (the examples in `src/diagrams/` are the TypeScript version's), checked before anything changes.
 
 To connect a real plant, replace the mock in `src/plant/mock/` with your transport (WebSocket, MQTT, OPC UA gateway): apply each `tag, property, value` update the way `PlantSession` does, and send the operator's commands from it.
+
+## Known differences from the TypeScript version
+
+- **Copy by dragging** (Cmd / Ctrl + drag) - the copy is dragged through the palette's stencil, which drags one cell, centred on the pointer. The copy of a group is not seen while it is dragged (a group draws nothing) and lands centred on the pointer; its members and the links between them are added when it is dropped. The TypeScript version moves the whole copy, grabbed where it was pressed. See the `WORKAROUND` in `src/editor/edit-interactions.tsx`.

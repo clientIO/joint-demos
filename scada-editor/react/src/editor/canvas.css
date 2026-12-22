@@ -102,7 +102,7 @@
 
 /*
  * The hovered cell: framed as a selected one, faintly. The pointer goes through to the cell.
- * WORKAROUND (@joint/react-plus 4.3.4, https://github.com/clientIO/joint-plus/issues/1008): the overlay ignores
+ * WORKAROUND (@joint/react-plus 4.3.5, https://github.com/clientIO/joint-plus/issues/1008): the overlay ignores
  * `pointerEvents` passed in `style`. Remove with the next release and use `style={{ pointerEvents: 'none' }}` on the
  * `ElementOverlay` instead.
  */

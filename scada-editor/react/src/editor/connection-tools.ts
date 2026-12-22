@@ -30,7 +30,7 @@ class BendDot extends linkTools.Vertices.VertexHandle {
 
 /**
  * The bends: a press on the line adds one - not with Cmd / Ctrl, that drags a copy (see `EditInteractions`).
- * WORKAROUND (@joint/core 4.3.4, https://github.com/clientIO/joint/issues/3540): no way to decide which presses add a
+ * WORKAROUND (@joint/core 4.3.5, https://github.com/clientIO/joint/issues/3540): no way to decide which presses add a
  * vertex. Replace the subclass with the `vertexAdding.validate` option once released. Note that `guard()` also skips
  * the presses on the bends themselves (with Cmd / Ctrl), `validate` only the adding of a vertex.
  */

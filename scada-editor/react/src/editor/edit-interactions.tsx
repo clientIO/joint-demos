@@ -14,11 +14,16 @@ import { usePreferences } from './preferences';
  * - a click on a member of a group selects the group, a click on a member of the selected group the member (one
  *   level further in); with Shift or Cmd / Ctrl the cell of the level of the selection added or removed;
  * - *Move selected shapes only*: a press on a shape not selected (nor the group it would move) pans the canvas;
- * - a drag with Cmd / Ctrl drags a copy of the shape (or of the connection, detached from what it connected); the
- *   original stays where it is, connected.
+ * - a drag with Cmd / Ctrl drags a copy of what the press moves (the shape, or the group it is in with its members;
+ *   the connection, detached from what it connected); the original stays where it is, connected.
  */
 
-/** Hands the drag of the stencil it is in over to the canvas (see `StencilDragContext`). */
+/**
+ * Hands the drag of the stencil it is in over to the canvas (see `StencilDragContext`).
+ * WORKAROUND (@joint/react-plus 4.3.5, https://github.com/clientIO/joint-plus/issues/1027): `useStencil()` works
+ * only inside `<Stencil>`, which can't be around the canvas, so this renders nothing in it but the hand-over. Remove
+ * it once the drag of a stencil can be reached from outside of it (as a paper by `usePaper(id)`).
+ */
 export function StencilDragBridge() {
     const { startCellDrag } = useStencil();
     const dragRef = useContext(StencilDragContext);
@@ -31,29 +36,84 @@ export function StencilDragBridge() {
     return null;
 }
 
-/** The cell's data with an ID of its own: the next free one of its series (none if it had none). */
-function withFreeTag(cell: dia.Cell, graph: dia.Graph): void {
+/** The IDs of the shapes of the graph. */
+function tagsOf(graph: dia.Graph): string[] {
+    return graph.getCells().flatMap((cell) => {
+        const data: unknown = cell.get('data');
+        return isShapeData(data) && data.tag ? [data.tag] : [];
+    });
+}
+
+/** The cell's data with an ID of its own: the next one of its series not used yet (none if it had none). */
+function withFreeTag(cell: dia.Cell, usedTags: string[]): void {
     const data: unknown = cell.get('data');
     if (!isShapeData(data) || !data.tag) {
         return;
     }
-    const used = graph.getCells().flatMap((each) => {
-        const eachData: unknown = each.get('data');
-        return isShapeData(eachData) && eachData.tag ? [eachData.tag] : [];
-    });
-    cell.set('data', { ...data, tag: nextTag(seriesOf(data.tag) ?? 'ID', used) });
+    const tag = nextTag(seriesOf(data.tag) ?? 'ID', usedTags);
+    usedTags.push(tag);
+    cell.set('data', { ...data, tag });
+}
+
+/** What a press on the view moves: the element or the group it is in, the link. */
+function movedBy(view: dia.CellView): dia.CellView | null {
+    return view instanceof dia.ElementView ? view.getDelegatedView() : view;
 }
 
 /** A copy of the cell to drag: out of its group, a link detached at its ends where they are drawn. */
 function copyToDrag(view: dia.CellView, graph: dia.Graph): dia.Cell {
     const copy = view.model.clone();
     copy.unset('parent');
-    withFreeTag(copy, graph);
+    withFreeTag(copy, tagsOf(graph));
     if (view instanceof dia.LinkView && copy.isLink()) {
         copy.source(view.sourcePoint.toJSON());
         copy.target(view.targetPoint.toJSON());
     }
     return copy;
+}
+
+/**
+ * The members of a copied group and the links between them, added to the copy of the group dropped: where they are
+ * in the group, with IDs of their own. A copy of anything else has none.
+ * WORKAROUND (@joint/core 4.3.5, https://github.com/clientIO/joint/issues/3534): no public API hands a press over to
+ * another view, so the copy is dragged through the stencil, and the stencil drags one cell centred on the pointer. A
+ * group draws nothing, so the copy of a group is not seen while it is dragged, and it lands centred on the pointer
+ * (the TypeScript version moves the whole copy, grabbed where it was pressed). Add the whole copy to the graph and
+ * hand the press over to it once there is an API for it.
+ */
+function addMembersOfCopy(original: dia.Cell, copy: dia.Cell, graph: dia.Graph): void {
+    if (!original.isElement() || !copy.isElement() || original.getEmbeddedCells().length === 0) {
+        return;
+    }
+    const clones = graph.cloneSubgraph(graph.getSubgraph([original], { deep: true }), { deep: true });
+    const groupId = clones[original.id].id;
+    const members = Object.values(clones).filter((clone) => clone.id !== groupId);
+    const { x: dx, y: dy } = copy.position().difference(original.position());
+    const usedTags = tagsOf(graph);
+    const children: dia.Cell[] = [];
+    for (const member of members) {
+        if (member.get('parent') === groupId) {
+            member.unset('parent');
+            children.push(member);
+        }
+        if (member.isElement()) {
+            const { x, y } = member.position();
+            member.position(x + dx, y + dy);
+        } else if (member.isLink()) {
+            member.translate(dx, dy);
+            const source = member.source();
+            const target = member.target();
+            if (source.id === groupId) {
+                member.source({ ...source, id: copy.id });
+            }
+            if (target.id === groupId) {
+                member.target({ ...target, id: copy.id });
+            }
+        }
+        withFreeTag(member, usedTags);
+    }
+    graph.addCells(members);
+    copy.embed(children);
 }
 
 /** Whether the cell is the screen of the diagram. */
@@ -87,8 +147,7 @@ export function EditInteractions() {
         if (!preferences.moveSelectedOnly) {
             return;
         }
-        // What the drag would move: the element or the group it is in, the link.
-        const moved = view instanceof dia.ElementView ? view.getDelegatedView() : view;
+        const moved = movedBy(view);
         if (moved && collection.has(moved.model)) {
             return;
         }
@@ -96,13 +155,22 @@ export function EditInteractions() {
         startPaperPan(event);
     };
 
-    /** The first move of a press with Cmd / Ctrl: a copy dragged from now on, selected when it is dropped. */
+    /**
+     * The first move of a press with Cmd / Ctrl: a copy of what it moves dragged from now on (selected when dropped, as
+     * anything dropped from the stencil).
+     */
     const onMove = (view: dia.CellView, event: dia.Event) => {
         if (duplicatePress.current !== view) {
             return;
         }
         duplicatePress.current = null;
-        stencilDrag.current?.(copyToDrag(view, graph), event, { onCellDrop: ({ model }) => selectCells([model.id]) });
+        const moved = movedBy(view);
+        if (!moved) {
+            return;
+        }
+        stencilDrag.current?.(copyToDrag(moved, graph), event, {
+            onCellDrop: ({ model }) => addMembersOfCopy(moved.model, model, graph),
+        });
     };
 
     // After the diagram's own `cell:pointerclick` (the core triggers `element:` / `link:pointerclick` after it).
