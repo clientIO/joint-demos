@@ -1,0 +1,9 @@
+/* The minimap: on the canvas, see-through, the visible area framed in the color of the selection. */
+.scada-minimap {
+    background: color-mix(in srgb, var(--color-paper) 92%, transparent);
+    backdrop-filter: blur(4px);
+    --jj-nav-background: transparent;
+    --jj-nav-viewport-border-color: var(--selection-control);
+    --jj-nav-viewport-border-width: 1.5px;
+    --jj-nav-viewport-fill-color: transparent;
+}

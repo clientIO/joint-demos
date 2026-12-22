@@ -1,19 +1,26 @@
 /*
- * The canvas: its color (of the theme and the diagram style), its gradient, and the run-mode motion of the links:
- * the liquid flowing through the pipes, the cleats of a running belt, a live wire.
+ * The canvas: its color (of the theme and the diagram style) with no border nor shadow of the paper, a link solid
+ * while one of its ends is dragged, its gradient, and the run-mode motion of the links: the liquid flowing through
+ * the pipes, the cleats of a running belt.
  */
-.scada-canvas .scada-scroller,
-.scada-canvas .scada-diagram {
-    background: var(--shape-canvas);
+.scada-canvas {
+    --jj-paper-color: var(--shape-canvas);
+    --jj-paper-scroller-background: var(--shape-canvas);
+    --jj-paper-border-width: 0;
+    --jj-paper-box-shadow: none;
+    --jj-link-connecting-dash: none;
 }
 
-/* The canvas lighter at the top, darker at the bottom: behind a transparent paper, it stays put while scrolling. */
+/*
+ * The canvas lighter at the top, darker at the bottom: behind a transparent paper, it stays put while scrolling (an
+ * image: the variable of the scroller sets its background color).
+ */
+:root[data-canvas-gradient] .scada-canvas {
+    --jj-paper-color: transparent;
+}
+
 :root[data-canvas-gradient] .scada-canvas .scada-scroller {
-    background: linear-gradient(var(--canvas-gradient-top), var(--canvas-gradient-bottom));
-}
-
-:root[data-canvas-gradient] .scada-canvas .scada-diagram {
-    background: transparent;
+    background-image: linear-gradient(var(--canvas-gradient-top), var(--canvas-gradient-bottom));
 }
 
 /* The dashes of the flowing liquid: hidden, shown moving while the medium flows in run mode. */
@@ -49,11 +56,6 @@
     animation: scada-cleats-along 400ms linear infinite;
 }
 
-/* A live wire in run mode. */
-[data-mode=run] .scada-wire.is-live {
-    stroke: var(--shape-wire-live);
-}
-
 /* Run mode: the screen fills the window - its frame and name are a guide of the editor only. */
 [data-mode=run] .scada-screen {
     display: none;
@@ -61,7 +63,7 @@
 
 /* A locked cell lets the pointer through while editing (a background image, a member of a locked group). */
 [data-mode=edit] .joint-element:has(> * > .scada-shape[data-locked]),
-[data-mode=edit] .joint-link:has(> * > .scada-connection-frame[data-locked]) {
+[data-mode=edit] .joint-link:has(> .scada-connection-frame[data-locked]) {
     pointer-events: none;
 }
 
@@ -74,8 +76,8 @@
     --selection: #0075f2;
     --selection-control: #0075f2;
     --jj-selection-frame-color: var(--selection);
-    --jj-selection-frame-width: 1.5px;
     --jj-selection-frame-radius: 2px;
+    --jj-selection-frame-pattern: solid;
     --jj-selection-region-fill: var(--selection-control);
     --jj-selection-region-border-color: var(--selection-control);
     --jj-ft-border-color: transparent;
@@ -93,38 +95,32 @@
     --selection-control: #38bdf8;
 }
 
-/* The frames of the selection: solid; a selected group's dashed (it draws nothing of its own). */
-.scada-canvas .jj-selection-frame {
-    --jj-selection-frame-pattern: solid;
-}
-
-.scada-canvas .jj-selection-frame.scada-group-frame {
+/* The frame of a selected or hovered group: dashed (it draws nothing of its own). */
+.scada-group-frame {
     --jj-selection-frame-pattern: dashed;
 }
 
-/* The hovered cell: framed as a selected one, faintly. The pointer goes through to the cell (an overlay takes it by an
- * inline style of the library). */
+/*
+ * The hovered cell: framed as a selected one, faintly. The pointer goes through to the cell.
+ * WORKAROUND (@joint/react-plus 4.3.4, https://github.com/clientIO/joint-plus/issues/1008): the overlay ignores
+ * `pointerEvents` passed in `style`. Remove with the next release and use `style={{ pointerEvents: 'none' }}` on the
+ * `ElementOverlay` instead.
+ */
 .scada-hover {
     pointer-events: none !important;
 }
 
 .scada-hover-frame {
-    border: var(--jj-selection-frame-width) solid var(--selection);
+    border: var(--jj-selection-frame-width) var(--jj-selection-frame-pattern) var(--jj-selection-frame-color);
     border-radius: var(--jj-selection-frame-radius);
     opacity: 0.4;
 }
 
-.scada-hover-frame.scada-group-frame {
-    border-style: dashed;
-}
-
-/* A connection hovered or selected: outlined along its route, behind its line. */
+/* A connection hovered or selected: outlined along its route, behind its paths (see `ConnectionFrame`). */
 .scada-connection-outline {
-    fill: none;
     stroke: var(--selection);
     stroke-linejoin: round;
     stroke-linecap: square;
-    pointer-events: none;
 }
 
 .scada-connection-outline.is-hover {
@@ -199,16 +195,6 @@
     .scada-app[data-screen=shown] .scada-toolbar {
         transition: none;
     }
-}
-
-/* The minimap: on the canvas, see-through, the visible area framed in the color of the selection. */
-.scada-minimap {
-    background: color-mix(in srgb, var(--color-paper) 92%, transparent);
-    backdrop-filter: blur(4px);
-    --jj-nav-background: transparent;
-    --jj-nav-viewport-border-color: var(--selection-control);
-    --jj-nav-viewport-border-width: 1.5px;
-    --jj-nav-viewport-fill-color: transparent;
 }
 
 /* Run mode with a screen: nothing pans nor zooms it - no scrollbars, nothing to grab, no zoom keys. */

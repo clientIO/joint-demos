@@ -28,6 +28,14 @@ describe('the diagram file', () => {
         });
     });
 
+    it.each(EXAMPLES.map((example) => [example.name, example.json] as const))('saves the own style of the cells of the %s example, not the look of a link', (_name, json) => {
+        const diagram = diagramOfFile(json);
+        const saved = cellsOf(fileOfDiagram({ ...diagram, cells: diagram.cells }));
+        cellsOf(json).forEach((model, index) => {
+            expect(saved[index].style).toEqual(model.style);
+        });
+    });
+
     it('refuses a file without cells before anything changes', () => {
         expect(() => diagramOfFile({ images: {}})).toThrow('no cells');
     });
@@ -67,6 +75,12 @@ describe('the diagram file', () => {
         expect(l.type === 'link' && l.target).toEqual({ x: 10, y: 20 });
         expect(diagram.style).toEqual({ finish: 'flat' });
         expect(diagram.animations).toBe('full');
+    });
+
+    it('opens a connection as no run shows it: only the plant makes it flow', () => {
+        const [, wire] = diagramOfFile({ cells: [pump('a'), { id: 'w', type: 'Wire', source: { id: 'a' }, target: { x: 0, y: 0 }, flowing: true }] }).cells;
+        expect(wire.data?.flowing).toBeUndefined();
+        expect(wire.type === 'link' && wire.style?.color).toBe('var(--shape-wire)');
     });
 
     it('gives a duplicate ID the next free one of its series (the first keeps it)', () => {

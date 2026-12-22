@@ -47,9 +47,10 @@ export interface Diagram {
     readonly animations: AnimationLevel;
 }
 
-// The attributes of a model that are geometry or the library's (kept on the record, or made again).
+// The attributes of a model that are geometry or the library's (kept on the record, or made again); of a link also
+// what a run shows (`flowing`: set by the plant only).
 const ELEMENT_KEYS = new Set(['id', 'type', 'position', 'size', 'angle', 'z', 'layer', 'parent', 'embeds', 'attrs', 'ports', 'markup']);
-const LINK_KEYS = new Set(['id', 'type', 'source', 'target', 'vertices', 'z', 'layer', 'parent', 'embeds', 'attrs', 'markup', 'router', 'connector', 'labels']);
+const LINK_KEYS = new Set(['id', 'type', 'source', 'target', 'vertices', 'z', 'layer', 'parent', 'embeds', 'attrs', 'markup', 'router', 'connector', 'labels', 'flowing']);
 // The file's equipment layer is the graph's default one here.
 const FILE_EQUIPMENT_LAYER = 'equipment';
 const EQUIPMENT_LAYER: Layer = 'cells';
@@ -274,8 +275,9 @@ export function diagramOfFile(json: unknown): Diagram {
     };
 }
 
-// The attributes of a record made from its kind, not saved: the ports of an element, the look of a link.
-const DERIVED_KEYS = new Set(['portMap', 'ports', 'markup', 'attrs', 'router', 'connector']);
+// The attributes of a record made from its kind, not saved: the ports of an element, the look of a link (its `style`
+// too: the cell's own style is in its data).
+const DERIVED_KEYS = new Set(['portMap', 'ports', 'markup', 'attrs', 'style', 'router', 'connector']);
 
 /** The model of a record as the file stores it (the data spread back, its plant values as `data`). */
 function modelOfCell(cell: Json): Json {

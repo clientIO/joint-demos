@@ -1,12 +1,12 @@
-import type { LinkRecord } from '@joint/react-plus';
+import { linkMarkerArrow, linkMarkerArrowOpen, linkMarkerCircle, linkMarkerDiamond, linkStyle, linkStyleLine, linkStyleWrapper, type LinkMarker, type LinkRecord } from '@joint/react-plus';
 import type { Layer } from '../plant/layers';
-import { isLineWidth, type CellStyle, type LineWidth } from '../shapes/style';
+import { isLineWidth, outlineWidthPx, type CellStyle, type LineWidth } from '../shapes/style';
 import type { ColorField, PaletteGroup, ShapeData } from '../shapes/types';
 
 /*
  * The connections of the diagram: pipes, wires, signal lines, arrows and conveyors. They are native links: their
- * look (markup, attributes, router and connector) is computed from their data (kind, style, routing, arrowheads,
- * what the plant shows) whenever the data is written - see `withConnectionLook()`.
+ * look (the `style` of @joint/react or markup and attributes, router and connector) is computed from their data
+ * (kind, style, routing, arrowheads, what the plant shows) whenever the data is written - see `withConnectionLook()`.
  */
 
 /** How a link goes through its vertices. */
@@ -157,14 +157,23 @@ const SIGNAL_LINE = 1.5;
 const ARROW_LINE = 2;
 const BELT_WIDTH = 14;
 const BELT_OUTLINE_WIDTH = 20;
+// The invisible wide strokes that make a link easy to grab: a thin one, a pipe or a belt.
+const WRAPPER_WIDTH = 20;
+const WIDE_WRAPPER_WIDTH = 40;
 
-/** The markers of the arrowheads, at the start of the line (the one at the end turned around). */
-const ARROWHEADS: Record<Exclude<Arrowhead, 'none'>, Record<string, string | number>> = {
-    arrow: { type: 'path', d: 'M -12 0 L 0 -6 L 0 6 Z', 'stroke-width': 1, 'stroke-linejoin': 'round' },
-    open: { type: 'path', d: 'M 12 -6 L 0 0 L 12 6', fill: 'none', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' },
-    circle: { type: 'circle', cx: -4, r: 4, 'stroke-width': 1 },
-    diamond: { type: 'path', d: 'M -14 0 L -7 -5 L 0 0 L -7 5 Z', 'stroke-width': 1, 'stroke-linejoin': 'round' },
+/**
+ * The built-in markers of the arrowheads at the size of the arrow, as long as the TS ones: the built-in arrow and
+ * chevron are 6 long (the TS ones 12), the circle 4 in radius (as the TS one), the diamond 8 long (the TS one 14,
+ * which is narrower: 10 wide).
+ */
+const MARKERS: Record<Exclude<Arrowhead, 'none'>, (scale: number) => LinkMarker> = {
+    arrow: (scale) => linkMarkerArrow({ scale: 2 * scale }),
+    open: (scale) => linkMarkerArrowOpen({ scale: 2 * scale }),
+    circle: (scale) => linkMarkerCircle({ scale }),
+    diamond: (scale) => linkMarkerDiamond({ scale: 1.75 * scale }),
 };
+
+const markerOf = (arrowhead: unknown, scale: number): LinkMarker => (isArrowhead(arrowhead) && arrowhead !== 'none' ? MARKERS[arrowhead](scale) : 'none');
 
 // The straight and orthogonal links have rounded corners.
 const ROUNDED_CONNECTOR = { name: 'straight', args: { cornerType: 'cubic', cornerRadius: 20, cornerPreserveAspectRatio: true }} as const;
@@ -187,132 +196,95 @@ function scaled(width: number, style: CellStyle | undefined): number {
     return Math.round(width * scale * 2) / 2;
 }
 
-/*
- * The defaults of a link of @joint/react theme its `line` and `wrapper`: a class whose stroke (in a CSS layer) wins
- * over the `stroke` attribute, and an inline stroke width of the wrapper. A connection draws itself: no theme class,
- * its own width.
- */
-const NO_THEME_CLASS = { class: '' };
-
-// An invisible wide stroke that makes a thin link easy to grab.
-const wrapper = (width: number) => ({ ...NO_THEME_CLASS, connection: true, fill: 'none', stroke: 'transparent', style: { strokeWidth: width }, strokeLinejoin: 'round', strokeLinecap: 'round' });
-
-const path = (selector: string) => ({ tagName: 'path', selector });
-
-/** The part of the markup the editor renders into (see `ConnectionFrame`): the first one, behind the line. */
-export const FRAME_SELECTOR = 'frame';
-const FRAME = { tagName: 'g', selector: FRAME_SELECTOR };
+// A path of the markup of a pipe or a conveyor: a stroke along the route.
+const path = (selector: string) => ({ tagName: 'path', selector, attributes: { fill: 'none' }});
 
 /** The part of the markup that is the line of the connection: a press on it adds a bend. */
 export const lineSelectorOf = (kind: ConnectionKind): string => (kind === 'Conveyor' ? 'belt' : 'line');
 
-/** How wide the connection is drawn, its outline included: a CSS length (a pipe's outline is of the diagram's style). */
-export function connectionWidthOf({ kind, style }: ConnectionData): string {
+/** How wide the connection is drawn (px), its outline included (a pipe's: its line and a border on each side). */
+export function connectionWidthOf({ kind, style }: ConnectionData): number {
     switch (kind) {
-        case 'Pipe': {
-            const outlineWidth = style?.outlineWidth === 'thin' ? 1 : style?.outlineWidth === 'thick' ? 3 : style?.outlineWidth === 'normal' ? 2 : undefined;
-            // Its line and a border on each side as wide as the outlines of the shapes.
-            return `calc(${scaled(PIPE_LINE, style)}px + 2 * ${outlineWidth === undefined ? 'var(--style-outline-px, 2px)' : `${outlineWidth}px`})`;
-        }
+        case 'Pipe':
+            return scaled(PIPE_LINE, style) + 2 * outlineWidthPx(style?.outlineWidth);
         case 'Wire':
-            return `${scaled(WIRE_LINE, style)}px`;
+            return scaled(WIRE_LINE, style);
         case 'SignalLine':
-            return `${SIGNAL_LINE}px`;
+            return SIGNAL_LINE;
         case 'Arrow':
-            return `${scaled(ARROW_LINE, style)}px`;
+            return scaled(ARROW_LINE, style);
         case 'Conveyor':
-            return `${BELT_OUTLINE_WIDTH}px`;
+            return BELT_OUTLINE_WIDTH;
     }
 }
 
-/** The look of the connection: its markup, attributes, router and connector, from its data. */
-export function connectionLookOf(data: ConnectionData): Pick<LinkRecord, 'markup' | 'attrs' | 'router' | 'connector'> {
+/**
+ * The look of the connection, from its data: a single line (a wire, a signal line, an arrow) by its `style`, a pipe
+ * and a conveyor by their markup and attributes (more paths than a line); its router and connector.
+ */
+export function connectionLookOf(data: ConnectionData): Partial<Pick<LinkRecord, 'markup' | 'attrs' | 'style' | 'router' | 'connector'>> {
     const spec = CONNECTIONS[data.kind];
     const style = data.style;
     const route = routeOf(isRouting(data.routing) ? data.routing : spec.routing);
-    const flowing = data.flowing === true ? ' is-flowing' : '';
     switch (data.kind) {
-        case 'Pipe': {
+        case 'Pipe':
             return {
                 ...route,
-                markup: [FRAME, path('wrapper'), path('outline'), path('line'), path('flow')],
+                markup: [path('wrapper'), path('outline'), path('line'), path('flow')],
                 attrs: {
-                    wrapper: wrapper(40),
+                    ...linkStyle({ color: style?.color || PIPE_COLOR, width: scaled(PIPE_LINE, style), linecap: 'square', linejoin: 'round', wrapperWidth: WIDE_WRAPPER_WIDTH }),
                     outline: {
                         connection: true,
-                        fill: 'none',
                         stroke: style?.outline || PIPE_OUTLINE,
-                        style: { strokeWidth: connectionWidthOf(data) },
+                        strokeWidth: connectionWidthOf(data),
                         strokeLinejoin: 'round',
                         // Reaching under the element it connects to: no gap at a slanted or round side.
                         strokeLinecap: 'square',
                     },
-                    line: { ...NO_THEME_CLASS, connection: true, fill: 'none', stroke: style?.color || PIPE_COLOR, strokeWidth: scaled(PIPE_LINE, style), strokeLinejoin: 'round', strokeLinecap: 'square' },
                     // The dashes of the flowing liquid: shown and moving in run mode while it flows.
-                    flow: { connection: true, fill: 'none', class: `scada-flow${flowing}`, stroke: '#ffffff', strokeWidth: scaled(PIPE_FLOW, style), strokeDasharray: '6 18', strokeLinecap: 'round', pointerEvents: 'none' },
+                    flow: { connection: true, class: data.flowing === true ? 'scada-flow is-flowing' : 'scada-flow', stroke: '#ffffff', strokeWidth: scaled(PIPE_FLOW, style), strokeDasharray: '6 18', strokeLinecap: 'round', pointerEvents: 'none' },
                 },
             };
-        }
         case 'Wire':
             return {
                 ...route,
-                markup: [FRAME, path('wrapper'), path('line')],
-                attrs: {
-                    wrapper: wrapper(20),
-                    line: { connection: true, fill: 'none', class: `scada-wire${data.flowing === true ? ' is-live' : ''}`, stroke: style?.color || 'var(--shape-wire)', strokeWidth: scaled(WIRE_LINE, style), strokeLinejoin: 'round', strokeLinecap: 'round', pointerEvents: 'none' },
+                style: {
+                    // Live (energized) in run mode: the plant sets it during a run, and the run puts it back at its end.
+                    color: data.flowing === true ? 'var(--shape-wire-live)' : style?.color || 'var(--shape-wire)',
+                    width: scaled(WIRE_LINE, style),
+                    linecap: 'round',
+                    linejoin: 'round',
+                    wrapperWidth: WRAPPER_WIDTH,
                 },
             };
         case 'SignalLine':
-            return {
-                ...route,
-                markup: [FRAME, path('wrapper'), path('line')],
-                attrs: {
-                    wrapper: wrapper(20),
-                    line: { ...NO_THEME_CLASS, connection: true, fill: 'none', stroke: style?.color || 'var(--shape-signal-line)', strokeWidth: SIGNAL_LINE, strokeDasharray: '4 3', pointerEvents: 'none' },
-                },
-            };
+            return { ...route, style: { color: style?.color || 'var(--shape-signal-line)', width: SIGNAL_LINE, dasharray: '4 3', wrapperWidth: WRAPPER_WIDTH }};
         case 'Arrow': {
-            const color = style?.color || LABEL_COLOR;
             const scale = LINE_WIDTH_SCALES[isLineWidth(style?.lineWidth) ? style.lineWidth : 'normal'];
-            const marker = (arrowhead: unknown, isTurned: boolean) => {
-                if (!isArrowhead(arrowhead) || arrowhead === 'none') {
-                    return undefined;
-                }
-                return { ...ARROWHEADS[arrowhead], stroke: color, fill: ARROWHEADS[arrowhead].fill ?? color, transform: `${isTurned ? 'rotate(180) ' : ''}scale(${scale})` };
-            };
             return {
                 ...route,
-                markup: [FRAME, path('wrapper'), path('line')],
-                attrs: {
-                    wrapper: wrapper(20),
-                    line: {
-                        ...NO_THEME_CLASS,
-                        connection: true,
-                        fill: 'none',
-                        stroke: color,
-                        strokeWidth: scaled(ARROW_LINE, style),
-                        strokeLinejoin: 'round',
-                        strokeLinecap: 'round',
-                        pointerEvents: 'none',
-                        sourceMarker: marker(data.sourceArrowhead ?? 'none', false),
-                        targetMarker: marker(data.targetArrowhead ?? 'arrow', true),
-                    },
+                style: {
+                    color: style?.color || LABEL_COLOR,
+                    width: scaled(ARROW_LINE, style),
+                    linecap: 'round',
+                    linejoin: 'round',
+                    sourceMarker: markerOf(data.sourceArrowhead ?? 'none', scale),
+                    targetMarker: markerOf(data.targetArrowhead ?? 'arrow', scale),
+                    wrapperWidth: WRAPPER_WIDTH,
                 },
             };
         }
-        case 'Conveyor': {
-            const isRunning = data.plant?.power ? ' is-running' : '';
+        case 'Conveyor':
             return {
                 ...route,
-                markup: [FRAME, path('wrapper'), path('outline'), path('belt'), path('cleats')],
+                markup: [path('wrapper'), path('outline'), path('belt'), path('cleats')],
                 attrs: {
-                    wrapper: wrapper(40),
-                    outline: { connection: true, fill: 'none', stroke: style?.outline || 'var(--shape-belt-outline)', strokeWidth: BELT_OUTLINE_WIDTH, strokeLinejoin: 'round', strokeLinecap: 'square' },
-                    belt: { connection: true, fill: 'none', stroke: style?.color || 'var(--shape-belt)', strokeWidth: BELT_WIDTH, strokeLinejoin: 'round', strokeLinecap: 'square' },
-                    cleats: { connection: true, fill: 'none', class: `scada-cleats${isRunning}`, stroke: style?.accent || 'var(--shape-belt-cleat)', strokeWidth: BELT_WIDTH, strokeDasharray: CLEAT_PATTERN.join(' '), pointerEvents: 'none' },
+                    wrapper: linkStyleWrapper({ linecap: 'square', linejoin: 'round', wrapperWidth: WIDE_WRAPPER_WIDTH }),
+                    outline: { connection: true, stroke: style?.outline || 'var(--shape-belt-outline)', strokeWidth: BELT_OUTLINE_WIDTH, strokeLinejoin: 'round', strokeLinecap: 'square' },
+                    belt: linkStyleLine({ color: style?.color || 'var(--shape-belt)', width: BELT_WIDTH, linecap: 'square', linejoin: 'round' }),
+                    cleats: { connection: true, class: data.plant?.power ? 'scada-cleats is-running' : 'scada-cleats', stroke: style?.accent || 'var(--shape-belt-cleat)', strokeWidth: BELT_WIDTH, strokeDasharray: CLEAT_PATTERN.join(' '), pointerEvents: 'none' },
                 },
             };
-        }
     }
 }
 

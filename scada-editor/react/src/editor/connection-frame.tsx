@@ -1,26 +1,21 @@
 import { useContext, useEffect } from 'react';
-import { dia } from '@joint/plus';
-import { useCellId, useCells, useIsCellSelected, useLinkLayout, usePaper, useSelectionCollection, type CellRecord, type Computed } from '@joint/react-plus';
+import { dia, highlighters } from '@joint/plus';
+import { useCellId, useCells, useIsCellSelected, usePaper, useSelectionCollection, type CellRecord, type Computed } from '@joint/react-plus';
 import { connectionWidthOf, lineSelectorOf, type ConnectionData, type ConnectionKind } from '../connections/connections';
 import { connectionTools } from './connection-tools';
 import { HoveredCellContext } from './hovered-cell';
 import { useIsLocked } from './locks';
 
 /*
- * What the editor adds to a connection, rendered by React into the first group of its markup - behind its line: its
- * outline along its route when it is hovered or selected, and the handles of the one selected alone.
+ * What the editor adds to a connection: its outline along its route when it is hovered or selected, and the handles of
+ * the one selected alone - both JointJS's own (a highlighter and link tools) put on its view.
  */
 
 // How far the outline reaches out of the connection on each side (px).
 const OUTLINE_REACH = 3;
+const OUTLINE_ID = 'scada-connection-outline';
 
-/** The outline of the connection: a wider line behind it. */
-function Outline({ width, isSelected }: { readonly width: string; readonly isSelected: boolean }) {
-    const layout = useLinkLayout();
-    return <path d={layout?.d} className={isSelected ? 'scada-connection-outline' : 'scada-connection-outline is-hover'} style={{ strokeWidth: `calc(${width} + ${2 * OUTLINE_REACH}px)` }} />;
-}
-
-const selectIsAlone = (cells: ReadonlyArray<Computed<CellRecord>>): boolean => cells.length === 1;
+const selectIsSingleSelection = (cells: ReadonlyArray<Computed<CellRecord>>): boolean => cells.length === 1;
 
 /**
  * The handles of the selected connection, if nothing else is selected. There is no React component for link tools:
@@ -30,10 +25,10 @@ function Handles({ kind }: { readonly kind: ConnectionKind }) {
     const id = useCellId();
     const { paper } = usePaper();
     const { collection } = useSelectionCollection();
-    const isAlone = useCells(collection, selectIsAlone);
+    const isSingleSelection = useCells(collection, selectIsSingleSelection);
     useEffect(() => {
         const view = paper?.findViewByModel(id);
-        if (!isAlone || !view) {
+        if (!isSingleSelection || !view) {
             return;
         }
         const tools = new dia.ToolsView({ tools: connectionTools(lineSelectorOf(kind)) });
@@ -41,7 +36,33 @@ function Handles({ kind }: { readonly kind: ConnectionKind }) {
         return () => {
             tools.remove();
         };
-    }, [paper, id, isAlone, kind]);
+    }, [paper, id, isSingleSelection, kind]);
+    return null;
+}
+
+/**
+ * The outline of a hovered or selected connection: a wider stroke along its route behind its paths (the first child of
+ * its view), its color in `canvas.css`. A stroke highlighter, not a mask: the mask takes the width of the line from its
+ * `stroke-width` attribute, and the line drawn by the `style` of a link has its width inline. Mounted only while shown,
+ * so the other connections do not follow the paper.
+ */
+function Outline({ width, isSelected }: { readonly width: number; readonly isSelected: boolean }) {
+    const id = useCellId();
+    const { paper } = usePaper();
+    useEffect(() => {
+        const view = paper?.findViewByModel(id);
+        if (!view) {
+            return;
+        }
+        highlighters.stroke.add(view, 'root', OUTLINE_ID, {
+            layer: null,
+            z: 0,
+            attrs: { class: isSelected ? 'scada-connection-outline' : 'scada-connection-outline is-hover', strokeWidth: width },
+        });
+        return () => {
+            highlighters.stroke.remove(view, OUTLINE_ID);
+        };
+    }, [paper, id, isSelected, width]);
     return null;
 }
 
@@ -53,7 +74,9 @@ export function ConnectionFrame(data: ConnectionData) {
     const isHovered = useContext(HoveredCellContext) === id;
     return (
         <g className="scada-connection-frame" data-locked={isLocked ? true : undefined}>
-            {(isSelected || isHovered) && <Outline width={connectionWidthOf(data)} isSelected={isSelected} />}
+            {(isSelected || isHovered) && (
+                <Outline width={connectionWidthOf(data) + 2 * OUTLINE_REACH} isSelected={isSelected} />
+            )}
             {isSelected && <Handles kind={data.kind} />}
         </g>
     );

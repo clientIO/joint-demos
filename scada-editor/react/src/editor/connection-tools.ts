@@ -5,24 +5,35 @@ import { isDuplicateEvent } from './stencil-drag';
 /*
  * The handles of the selected connection (JointJS link tools, their colors in `canvas.css`): dots at its ends, dragged
  * to connect them elsewhere (or along the side of the same shape, see `connectionStrategy`), and smaller ones at its
- * bends.
+ * bends. The view reads its `tagName` and `attributes` while it is constructed: they are set in `preinitialize()`.
  */
 
-const SourceDot = linkTools.SourceArrowhead.extend({
-    tagName: 'circle',
-    attributes: { class: 'scada-connection-end', r: 10 },
-});
+class SourceDot extends linkTools.SourceArrowhead {
+    preinitialize() {
+        this.tagName = 'circle';
+        this.attributes = { class: 'scada-connection-end', r: 10 };
+    }
+}
 
-const TargetDot = linkTools.TargetArrowhead.extend({
-    tagName: 'circle',
-    attributes: { class: 'scada-connection-end', r: 10 },
-});
+class TargetDot extends linkTools.TargetArrowhead {
+    preinitialize() {
+        this.tagName = 'circle';
+        this.attributes = { class: 'scada-connection-end', r: 10 };
+    }
+}
 
-const BendDot = linkTools.Vertices.VertexHandle.extend({
-    attributes: { class: 'scada-connection-bend', r: 7 },
-});
+class BendDot extends linkTools.Vertices.VertexHandle {
+    preinitialize() {
+        this.attributes = { class: 'scada-connection-bend', r: 7 };
+    }
+}
 
-/** The bends: a press on the line adds one - not with Cmd / Ctrl, that drags a copy (see `EditInteractions`). */
+/**
+ * The bends: a press on the line adds one - not with Cmd / Ctrl, that drags a copy (see `EditInteractions`).
+ * WORKAROUND (@joint/core 4.3.4, https://github.com/clientIO/joint/issues/3540): no way to decide which presses add a
+ * vertex. Replace the subclass with the `vertexAdding.validate` option once released. Note that `guard()` also skips
+ * the presses on the bends themselves (with Cmd / Ctrl), `validate` only the adding of a vertex.
+ */
 class Bends extends linkTools.Vertices {
     protected guard(event: dia.Event): boolean {
         return isDuplicateEvent(event) || super.guard(event);

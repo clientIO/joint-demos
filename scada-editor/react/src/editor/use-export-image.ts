@@ -66,7 +66,7 @@ export function useExportImage(): () => void {
         beforeSerialize: (svg, paper) => {
             // What the editor draws is not a part of the picture: the frame of the screen, the outlines and the
             // handles of the connections.
-            svg.querySelectorAll('.scada-screen, .scada-connection-frame, .joint-tools').forEach((node) => node.remove());
+            svg.querySelectorAll('.scada-screen, .scada-connection-outline, .scada-connection-frame, .joint-tools').forEach((node) => node.remove());
             drawCanvas(svg, paper.el);
         },
     });

@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { dia, mvc } from '@joint/plus';
 import {
     FreeTransform,
-    Navigator,
     Paper,
     PaperScroller,
     Selection,
@@ -17,20 +16,16 @@ import {
     type CellInteractivity,
     type CellRecord,
     type Computed,
-    type NavigatorElementStyleCallback,
-    type NavigatorLinkStyleCallback,
-    type NavigatorOptions,
     type PaperProps,
-    type PortalSelector,
     type SelectionFramesOptions,
     type SelectionProps,
+    type SnaplinesCanSnap,
 } from '@joint/react-plus';
 import { screenOf } from '../shapes/diagram';
 import { specOf } from '../shapes/registry';
 import { createSurfaceDefs, SurfaceDefsContext } from '../shapes/surface';
 import { isShapeData } from '../shapes/shape-data';
 import { ShapeNode } from '../shapes/shape-node';
-import { FRAME_SELECTOR } from '../connections/connections';
 import { ConnectionFrame } from './connection-frame';
 import { CONNECTION_OPTIONS, connectionStrategy, GRID_SIZE } from './connection-rules';
 import { HoveredCellProvider, HoverFrame } from './hover-frame';
@@ -47,6 +42,7 @@ import { DerivedPorts } from './derived-ports';
 import { GroupFrames } from './groups';
 import { SurfaceDefsHost } from './surface-defs-host';
 import { KeyboardShortcuts } from './keyboard-shortcuts';
+import { Minimap } from './minimap';
 import { connectedPortsOf } from './selectors';
 import { transformPropsOf } from './transform';
 import './canvas.css';
@@ -111,59 +107,10 @@ const FRAMES: SelectionFramesOptions = {
     margin: SELECTION_PADDING,
 };
 
-/** Where React renders into a cell: a connection behind its line, a shape where the library does. */
-const portalSelector: PortalSelector = ({ model }) => (model.isLink() ? FRAME_SELECTOR : undefined);
-
 // The screen doesn't snap to the elements; they snap to it.
-const canSnap = (view: { readonly model: { get: (key: string) => unknown } }) => {
-    const data = view.model.get('data');
+const canSnap: SnaplinesCanSnap = ({ model }) => {
+    const data: unknown = model.get('data');
     return !isShapeData(data) || data.kind !== 'Screen';
-};
-
-/*
- * The paper of the minimap takes the default anchors of the canvas, not its anchors: the links at a side anchored by
- * the grid (`gridSide`) need them too.
- */
-const MINIMAP_OPTIONS: NavigatorOptions = { paperOptions: { anchorNamespace: ANCHOR_NAMESPACE }};
-
-// The elements in the minimap: plain blocks in one tone (in both color schemes).
-const MINIMAP_ELEMENT_FILL = '#a7b0b8';
-// The screen in the minimap: its area tinted this much of its color, its frame this wide.
-const MINIMAP_SCREEN_TINT = '12%';
-const MINIMAP_SCREEN_STROKE_WIDTH = 1.5;
-// A connection without a width of its own in the minimap.
-const MINIMAP_LINK_WIDTH = 1;
-// The minimap sets the styles it returns and never clears them: a block hidden once (locked) is shown again so.
-const SHOWN = { display: '' };
-
-/**
- * The minimap: the elements as plain blocks, the screen as a tinted frame (what run mode shows), the locked ones (a
- * background) and the groups (no drawing) left out.
- */
-const MINIMAP_STYLE: NavigatorElementStyleCallback<unknown> = ({ record }) => {
-    if (!isShapeData(record.data)) {
-        return { ...SHOWN, fill: MINIMAP_ELEMENT_FILL, stroke: 'none' };
-    }
-    if (record.data.locked === true || record.data.kind === 'Group') {
-        return { display: 'none' };
-    }
-    if (record.data.kind === 'Screen') {
-        return { ...SHOWN, fill: `color-mix(in srgb, var(--shape-screen) ${MINIMAP_SCREEN_TINT}, transparent)`, stroke: 'var(--shape-screen)', strokeWidth: MINIMAP_SCREEN_STROKE_WIDTH };
-    }
-    return { ...SHOWN, fill: MINIMAP_ELEMENT_FILL, stroke: 'none' };
-};
-
-/** A connection in the minimap: its line (a belt: the belt) in its color and width, scaled down with the diagram. */
-const MINIMAP_LINK_STYLE: NavigatorLinkStyleCallback<unknown> = ({ model }) => {
-    const selector = model.attr('belt') ? 'belt' : 'line';
-    const stroke: unknown = model.attr([selector, 'stroke']);
-    const strokeWidth: unknown = model.attr([selector, 'strokeWidth']);
-    return {
-        stroke: typeof stroke === 'string' ? stroke : MINIMAP_ELEMENT_FILL,
-        strokeWidth: typeof strokeWidth === 'number' ? strokeWidth : MINIMAP_LINK_WIDTH,
-        // The library draws the links of the minimap 1px wide at any zoom: a pipe is as wide as on the canvas, scaled.
-        vectorEffect: 'none',
-    };
 };
 
 const selectIds = (cells: ReadonlyArray<Computed<CellRecord>>): readonly CellId[] => cells.map((cell) => cell.id);
@@ -204,33 +151,16 @@ interface FitViewProps {
 }
 
 /**
- * Fits the view when a diagram is opened and when the mode changes, once it is rendered: in run mode a screen fills
- * the window (what the operator sees), otherwise the whole diagram. The screen shown is the whole canvas: the cells
- * clipped to it, fitted again when the canvas is resized (nothing pans nor zooms it, see `SCREEN_INTERACTIONS`).
+ * Fits the view when a diagram is opened and when the mode changes: in run mode a screen fills the window (what the
+ * operator sees), otherwise the whole diagram - by the model (`zoomToFit()` and the screen's box), so it waits for no
+ * rendering. The screen shown is the whole canvas: the cells clipped to it, fitted again when the canvas is resized
+ * (nothing pans nor zooms it, see `SCREEN_INTERACTIONS`).
  */
 function FitView({ version, isRunning, isScreenShown }: FitViewProps) {
     const { paperScroller, zoomToFit } = usePaperScroller(PAPER_ID);
     const { paper } = usePaper(PAPER_ID);
     const { graph } = useGraph();
-    const fitted = useRef('');
-    const fit = () => {
-        const key = `${version} ${isRunning}`;
-        if (fitted.current === key || !paperScroller) {
-            return;
-        }
-        fitted.current = key;
-        if (graph.getCells().length === 0) {
-            return;
-        }
-        const screen = isRunning ? screenOf(graph) : undefined;
-        if (screen) {
-            paperScroller.zoomToRect(screen.getBBox(), screenFitOptions());
-            return;
-        }
-        zoomToFit(isRunning ? RUN_FIT_OPTIONS : FIT_OPTIONS);
-    };
     useOnPaperEvents(PAPER_ID, {
-        'render:done': fit,
         // A pinch of a trackpad (a wheel with Ctrl) is the canvas's: with the screen shown it zooms nothing - not the
         // page either (the paper keeps a pinch from the page only for a listener of it).
         'paper:pinch': () => {},
@@ -240,15 +170,35 @@ function FitView({ version, isRunning, isScreenShown }: FitViewProps) {
             }
         },
     });
-    // After the layout of the commit (the panels shown or hidden resize the canvas): zooming then also updates the
-    // scroller's React state outside of React's render.
+    // Once for each opened diagram (`version`) and mode.
     useEffect(() => {
-        const frame = requestAnimationFrame(fit);
-        return () => cancelAnimationFrame(frame);
-    });
+        if (!paperScroller || graph.getCells().length === 0) {
+            return;
+        }
+        const fit = () => {
+            if (isRunning) {
+                const screen = screenOf(graph);
+                if (screen) {
+                    paperScroller.zoomToRect(screen.getBBox(), screenFitOptions());
+                    return;
+                }
+            }
+            zoomToFit(isRunning ? RUN_FIT_OPTIONS : FIT_OPTIONS);
+        };
+        // WORKAROUND (@joint/react-plus 4.3.4): `<Overlay>` re-renders on a zoom with `flushSync()`, which React
+        // does not do inside an effect (an error in the console for each overlay): the view is fitted right after it.
+        let isCancelled = false;
+        queueMicrotask(() => !isCancelled && fit());
+        return () => {
+            isCancelled = true;
+        };
+    }, [version, isRunning, paperScroller, zoomToFit, graph]);
     useEffect(() => {
-        const screen = isScreenShown ? screenOf(graph) : undefined;
-        if (!screen || !paper || !paperScroller) {
+        if (!isScreenShown || !paper || !paperScroller) {
+            return;
+        }
+        const screen = screenOf(graph);
+        if (!screen) {
             return;
         }
         /*
@@ -325,7 +275,6 @@ export function DiagramCanvas({ isRunning, isScreenShown, hasMinimap, diagramVer
                                 markAvailable={false}
                                 options={CONNECTION_OPTIONS}
                                 renderLink={isRunning ? undefined : ConnectionFrame}
-                                portalSelector={portalSelector}
                                 interactive={isRunning ? false : editInteractivity}
                                 clickThreshold={CLICK_THRESHOLD}
                                 moveThreshold={CLICK_THRESHOLD}
@@ -344,11 +293,7 @@ export function DiagramCanvas({ isRunning, isScreenShown, hasMinimap, diagramVer
                             {!isRunning && <KeyboardShortcuts />}
                             {!isRunning && <EditInteractions />}
                         </PaperScroller>
-                        {hasMinimap && !isRunning && (
-                            <div className="scada-minimap absolute right-4 bottom-4 z-20 overflow-hidden rounded-lg border border-rule shadow-[var(--shadow-panel)]">
-                                <Navigator paper={PAPER_ID} elementStyle={MINIMAP_STYLE} linkStyle={MINIMAP_LINK_STYLE} options={MINIMAP_OPTIONS} className="h-[150px] w-[220px]" aria-label="Minimap" />
-                            </div>
-                        )}
+                        {hasMinimap && !isRunning && <Minimap />}
                     </div>
                 </HoveredCellProvider>
             </LockedCellsContext>

@@ -38,6 +38,9 @@ export const connectionStrategy: ConnectionStrategy = ({ end, model, dropPoint, 
     const local = element.getRelativePointFromAbsolute(dropPoint);
     const linkData: unknown = link.get('data');
     const kind = isConnectionData(linkData) ? linkData.kind : undefined;
+    // WORKAROUND (@joint/react 4.3.4, https://github.com/clientIO/joint/issues/3531): the built-in `pin` measures the
+    // rendered magnet and does not clamp. Temporary: use `connectionStrategy={{ pin, customize }}` once
+    // `connectionStrategies.pin()` is released and the React option exposes `useModelGeometry` and `clamp`.
     if (kind === 'Arrow' || kind === 'Conveyor') {
         const x = kind === 'Arrow' ? clamp(local.x, width) : local.x;
         const y = kind === 'Arrow' ? clamp(local.y, height) : local.y;
@@ -116,7 +119,11 @@ const measureNode: dia.Paper.Options['measureNode'] = (node, view) => {
 
 /**
  * The rules for the canvas.
- * TODO: the `validateConnection` prop of the paper instead - its callback is not given the link (the rules depend on
- * its kind), and it fails while the other end of the link is connected to nothing (@joint/react 4.3.7).
+ * WORKAROUND (@joint/react 4.3.4, https://github.com/clientIO/joint/issues/3681): the `validateConnection` prop
+ * of the paper is not given the link (the rules depend on its kind) and it throws while the other end of the
+ * link is connected to nothing. Use the prop and remove this once fixed.
+ * It replaces the built-in rules of the prop too, on purpose: an end connects to an element only (see
+ * `validateConnection`), both ends on the same element and a second link between the same ends are allowed (as in
+ * the TS version).
  */
 export const CONNECTION_OPTIONS: PaperOptions = { validateConnection, measureNode };

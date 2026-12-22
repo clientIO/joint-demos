@@ -1,5 +1,5 @@
-/* The editor's stylesheet: Tailwind, the theme tokens (light and dark), the
- * motion of the shell, and the diagram's own rules (labels, ports, pipes). */
+/* The editor's stylesheet: Tailwind, the theme tokens (light and dark) and the
+ * motion of the shell. */
 @import "tailwindcss";
 @import "@joint/react-plus/styles.css" layer(components);
 @import "./shapes/shapes.css";
@@ -185,47 +185,6 @@
 /* Every entry starts a step away and transparent, never from nothing. Exits are
    instant: a panel that leaves gives its room to the canvas at once. */
 
-/* The mode switch: one thumb slides under the chosen mode. */
-.mode-thumb {
-    border-color: var(--color-rule-2);
-    background: var(--color-key-face);
-    box-shadow: var(--shadow-key);
-    transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
-}
-.mode-switch[data-mode=run] .mode-thumb {
-    transform: translateX(100%);
-    background: var(--color-accent);
-    border-color: var(--color-accent-edge);
-    box-shadow: var(--shadow-key-accent);
-}
-
-/* A side panel enters from its edge; on a phone a sheet rises from the bottom. */
-.dock {
-    transition: transform var(--dur-panel) var(--ease-drawer), opacity var(--dur-panel) var(--ease-out);
-    @starting-style {
-        opacity: 0;
-    }
-}
-.dock-left {
-    @starting-style {
-        transform: translateX(-16px);
-    }
-}
-/* The palette while the plant runs: in place, but not in use. */
-.dock-inert {
-    opacity: 0.4;
-}
-.dock-right {
-    @starting-style {
-        transform: translateX(16px);
-    }
-}
-.dock-sheet {
-    @starting-style {
-        transform: translateY(100%);
-    }
-}
-
 /* Menus open from where they were asked for. */
 .menu-enter {
     transform-origin: top left;
@@ -233,15 +192,6 @@
     @starting-style {
         transform: scale(0.97);
         opacity: 0;
-    }
-}
-
-/* A log row arrives at the top: a short fade, the log runs every half second. */
-.log-row {
-    transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
-    @starting-style {
-        opacity: 0;
-        transform: translateY(-4px);
     }
 }
 
@@ -254,204 +204,9 @@
     }
 }
 
-/* The running chip: its signal ring pulses while the plant runs. */
-@media (prefers-reduced-motion: no-preference) {
-    .live-signal {
-        animation: live-signal 1.6s var(--ease-out) infinite;
-        transform-box: fill-box;
-        transform-origin: center;
-    }
-}
-@keyframes live-signal {
-    from {
-        transform: scale(0.6);
-        opacity: 0.9;
-    }
-    to {
-        transform: scale(1.6);
-        opacity: 0;
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .mode-thumb,
-    .dock,
     .menu-enter,
-    .log-row,
     .inspector-enter {
         transition-property: opacity;
-    }
-}
-
-/* ---- The diagram ---------------------------------------------------------- */
-
-.plant {
-    --jj-selection-wrapper-color: var(--color-accent);
-    --jj-paper-color: var(--color-canvas);
-    --jj-paper-scroller-background: var(--color-canvas);
-    --jj-paper-grid-color: var(--color-grid);
-    --jj-paper-border-width: 0;
-    --jj-paper-box-shadow: none;
-    background: var(--color-canvas);
-    transition: background-color var(--dur-short) var(--ease-out);
-}
-
-.equipment-label {
-    font: 500 13px var(--font-body);
-    fill: var(--shape-label);
-    text-anchor: middle;
-}
-.equipment-tag {
-    font: 500 11px var(--font-body);
-    font-variant-numeric: tabular-nums;
-    fill: var(--color-muted);
-    text-anchor: middle;
-}
-
-/* The ports: the flange at the end of a stub, the end of an electrical lead. */
-.flange {
-    fill: var(--shape-flange-fill);
-    stroke: var(--shape-metal-stroke);
-    stroke-width: 3;
-}
-.terminal {
-    fill: var(--shape-face);
-    stroke: var(--shape-instrument-ink);
-    stroke-width: 2;
-}
-.connectors .lead {
-    stroke: var(--shape-instrument-ink);
-    stroke-width: 2.5;
-}
-.joint-port:hover .flange,
-.joint-port:hover .terminal {
-    stroke: var(--color-accent);
-}
-
-/* A command sent, an alarm raised: rings round the equipment. */
-.pending-ring {
-    fill: none;
-    stroke: var(--color-accent);
-    stroke-width: 2;
-    stroke-dasharray: 4 4;
-    opacity: 0;
-}
-.equipment[data-pending=true] .pending-ring {
-    opacity: 1;
-}
-.alarm-ring {
-    fill: none;
-    stroke: var(--color-alarm);
-    stroke-width: 2;
-    opacity: 0;
-}
-[data-mode=run] .equipment[data-alarm=true] .alarm-ring {
-    opacity: 1;
-}
-[data-mode=run] .equipment[data-control=true] {
-    cursor: pointer;
-}
-
-/* A locked shape: the pointer goes through it to what is below, while editing. */
-[data-mode=edit] .joint-element:has(.equipment[data-locked=true]) {
-    pointer-events: none;
-}
-[data-mode=edit] .equipment[data-locked=true] {
-    opacity: 0.6;
-}
-
-/* ---- The pipes ------------------------------------------------------------
-   As the TypeScript editor draws them: a dark outline, the medium's color over
-   it, white dashes of flow over that, shown and moving while the medium flows. */
-.pipe-outline {
-    stroke: var(--shape-pipe-outline);
-}
-.pipe-line {
-    transition: stroke var(--dur-short) var(--ease-out);
-}
-.pipe-water { stroke: var(--medium-water); }
-.pipe-steam { stroke: var(--medium-steam); }
-.pipe-fuel { stroke: var(--medium-fuel); }
-.pipe-air { stroke: var(--medium-air); }
-.pipe-power { stroke: var(--medium-power); }
-[data-mode=run] .pipe-power.is-flowing { stroke: var(--medium-power-live); }
-.pipe-flow {
-    stroke: var(--shape-face);
-    opacity: 0;
-    transition: opacity var(--dur-short) var(--ease-out);
-}
-[data-mode=run] .pipe-flow.is-flowing {
-    opacity: 0.95;
-}
-/* A still pipe recedes while the plant runs: the flowing ones carry the eye. */
-[data-mode=run] .pipe-line:not(.is-flowing) {
-    opacity: 0.55;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    [data-mode=run] .pipe-flow.is-flowing {
-        animation: pipe-flow 0.9s linear infinite;
-    }
-    [data-mode=run] .pipe-steam ~ .pipe-flow.is-flowing {
-        animation-duration: 0.55s;
-    }
-    [data-mode=run] .pipe-power ~ .pipe-flow.is-flowing {
-        animation-name: wire-flow;
-    }
-    [data-mode=run] .equipment[data-alarm=true] .alarm-ring {
-        animation: alarm-pulse 1.2s var(--ease-out) infinite;
-        transform-box: fill-box;
-        transform-origin: center;
-    }
-    .equipment[data-pending=true] .pending-ring {
-        animation: spin 2s linear infinite;
-        transform-box: fill-box;
-        transform-origin: center;
-    }
-}
-
-@keyframes spin {
-    to {
-        transform: rotate(360deg);
-    }
-}
-/* One dash period of a pipe (6 18) per loop, so the dashes never jump. */
-@keyframes pipe-flow {
-    to {
-        stroke-dashoffset: -24;
-    }
-}
-/* Two dash periods of a wire (4 10): close to a pipe's speed, still seamless. */
-@keyframes wire-flow {
-    to {
-        stroke-dashoffset: -28;
-    }
-}
-/* A key on a turning shaft, seen from the side: it sweeps across the shaft,
-   showing up and fading. Each shaft sets `--shaft-key-travel` (its thickness less the key's). */
-@keyframes shaft-key {
-    0% {
-        transform: translateY(0);
-        opacity: 0;
-    }
-    20% {
-        opacity: 1;
-    }
-    80% {
-        opacity: 1;
-    }
-    100% {
-        transform: translateY(var(--shaft-key-travel));
-        opacity: 0;
-    }
-}
-@keyframes alarm-pulse {
-    from {
-        transform: scale(1);
-        opacity: 0.9;
-    }
-    to {
-        transform: scale(1.08);
-        opacity: 0;
     }
 }

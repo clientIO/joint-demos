@@ -1,4 +1,4 @@
-import { elementPorts, useOnGraphEvents, type ElementPort } from '@joint/react-plus';
+import { elementPorts, useOnGraphEvents, type ElementPort, type GraphEventMap } from '@joint/react-plus';
 import { dia } from '@joint/plus';
 import { portMapOf, shapePortsOf } from '../shapes/geometry';
 import { specOf } from '../shapes/registry';
@@ -13,12 +13,9 @@ const isPortStyle = (value: unknown): value is Partial<ElementPort> => typeof va
  * undo brings back both. A port of an undo is not written again: the history restores it with the size.
  */
 
-/** The options of a change that a port follows in: not in the history when the change is not. */
-type ChangeOptions = { readonly skipHistory?: boolean };
-
 /** Keeps the ports made of the size and the data of the elements up to date (see above). */
 export function DerivedPorts() {
-    const refresh = (cell: unknown, _value: unknown, options: ChangeOptions) => {
+    const refresh: GraphEventMap['change:size'] = (cell, _value, options) => {
         // An element's change (not one of the graph's own attributes of the same name).
         if (!(cell instanceof dia.Element)) {
             return;
