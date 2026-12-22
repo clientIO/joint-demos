@@ -3,12 +3,11 @@ import { DirectedGraph } from '@joint/layout-directed-graph';
 
 import type { dia } from '@joint/core';
 
-// The graph dagre lays out (node ids are the element ids).
-type DagreGraph = Parameters<DirectedGraph.CustomOrderCallback>[0];
-
 export interface RankedLayoutOptions {
     rankSep?: number;
     nodeSep?: number;
+    // The room for a rank without elements (added to `rankSep`).
+    emptyRankSize?: number;
     // Keep room in every rank a link jumps over, and route the link through it.
     jumpLinkRoom?: boolean;
 }
@@ -17,6 +16,7 @@ export function getRank(element: dia.Element): number {
     return element.get('rank');
 }
 
+// The number of ranks from the source to the target of the link (negative for a backward link).
 export function getRankSpan(link: dia.Link): number {
     const source = link.getSourceElement();
     const target = link.getTargetElement();
@@ -26,36 +26,49 @@ export function getRankSpan(link: dia.Link): number {
     return getRank(target) - getRank(source);
 }
 
+// The ranks that have elements, in ascending order.
+function getUsedRanks(graph: dia.Graph): number[] {
+    const ranks = new Set(graph.getElements().map(getRank));
+    return Array.from(ranks).sort((a, b) => a - b);
+}
+
+// A link that jumps over a rank with elements (in either direction).
+// A link over empty ranks only connects two neighboring columns.
+function isJumpLink(link: dia.Link, usedRanks: number[]): boolean {
+    const source = link.getSourceElement();
+    const target = link.getTargetElement();
+    if (!source || !target) {
+        return false;
+    }
+    return Math.abs(usedRanks.indexOf(getRank(target)) - usedRanks.indexOf(getRank(source))) > 1;
+}
+
 // Lays the elements out left to right, each in the column of its rank.
-// Dagre orders the elements within the ranks (fewer crossings, linked elements next to each other)
-// and positions them (source and target aligned where possible); only the ranking is ours.
-export function layoutRanked(graph: dia.Graph, options: RankedLayoutOptions = {}): g.Rect {
-    const { rankSep = 120, nodeSep = 30, jumpLinkRoom = false } = options;
-    // Without room for them, links that jump over ranks are left out of the layout
+// The `fixed` ranker takes the rank of every element from `exportElement()`. The layout orders
+// the elements within the ranks (fewer crossings, linked elements next to each other) and
+// positions them (source and target aligned where possible).
+// Returns the ranks of the layout (the empty ones included) with their extent along the x axis.
+export function layoutRanked(graph: dia.Graph, options: RankedLayoutOptions = {}): DirectedGraph.Rank[] {
+    const { rankSep = 120, nodeSep = 30, emptyRankSize = 0, jumpLinkRoom = false } = options;
+    // Without room for them, links that jump over ranks with elements are left out of the layout
     // and drawn as a plain curve from their source to their target.
-    const jumpLinks = graph.getLinks().filter((link) => getRankSpan(link) > 1);
+    const usedRanks = getUsedRanks(graph);
+    const jumpLinks = graph.getLinks().filter((link) => isJumpLink(link, usedRanks));
     jumpLinks.forEach((link) => link.vertices([]));
     const cells = jumpLinkRoom
         ? graph.getCells()
         : graph.getCells().filter((cell) => !jumpLinks.includes(cell as dia.Link));
-    return DirectedGraph.layout(cells, {
+    const { ranks } = DirectedGraph.layout(cells, {
         rankDir: 'LR',
+        ranker: 'fixed',
         rankSep,
         nodeSep,
-        // TODO: relies on undocumented dagre behaviour, not in the `DirectedGraph` types:
-        // dagre calls a function `ranker` instead of its own ranking.
-        // Dagre doubles the length of every edge (to make room for labels), so the ranks are doubled too.
-        // Nodes dagre adds itself (the root of its nesting graph) go one rank before the first.
-        ranker: ((dagreGraph: DagreGraph) => {
-            dagreGraph.nodes().forEach((id) => {
-                const cell = graph.getCell(id);
-                dagreGraph.node(id).rank = (cell && cell.isElement()) ? 2 * getRank(cell) : -2;
-            });
-        }) as unknown as DirectedGraph.LayoutOptions['ranker'],
-        // Links between adjacent ranks are drawn as a plain curve;
-        // links that jump over ranks pass through the room dagre keeps for them.
+        emptyRankSize,
+        exportElement: (element) => ({ ...element.size(), rank: getRank(element) }),
+        // Links between neighboring columns are drawn as a plain curve;
+        // links that jump over ranks pass through the room the layout keeps for them.
         setVertices: (link: dia.Link, points: dia.Point[]) => {
-            if (getRankSpan(link) <= 1) {
+            if (!isJumpLink(link, usedRanks)) {
                 return;
             }
             const polyline = new g.Polyline(points);
@@ -63,6 +76,7 @@ export function layoutRanked(graph: dia.Graph, options: RankedLayoutOptions = {}
             link.vertices(polyline.points.slice(1, -1).map((point) => point.toJSON()));
         }
     });
+    return ranks;
 }
 
 // Post-process: keeps the order the layout gave the elements of each rank, but spaces them
