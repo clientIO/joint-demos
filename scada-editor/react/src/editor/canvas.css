@@ -1,0 +1,219 @@
+/*
+ * The canvas: its color (of the theme and the diagram style) with no border nor shadow of the paper, a link solid
+ * while one of its ends is dragged, its gradient, and the run-mode motion of the links: the liquid flowing through
+ * the pipes, the cleats of a running belt.
+ */
+.scada-canvas {
+    --jj-paper-color: var(--shape-canvas);
+    --jj-paper-scroller-background: var(--shape-canvas);
+    --jj-paper-border-width: 0;
+    --jj-paper-box-shadow: none;
+    --jj-link-connecting-dash: none;
+}
+
+/*
+ * The canvas lighter at the top, darker at the bottom: behind a transparent paper, it stays put while scrolling (an
+ * image: the variable of the scroller sets its background color).
+ */
+:root[data-canvas-gradient] .scada-canvas {
+    --jj-paper-color: transparent;
+}
+
+:root[data-canvas-gradient] .scada-canvas .scada-scroller {
+    background-image: linear-gradient(var(--canvas-gradient-top), var(--canvas-gradient-bottom));
+}
+
+/* The dashes of the flowing liquid: hidden, shown moving while the medium flows in run mode. */
+.scada-flow {
+    stroke-opacity: 0;
+}
+
+@keyframes scada-flow-along {
+    from {
+        stroke-dashoffset: 24;
+    }
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+[data-animations=full] .scada-flow.is-flowing {
+    stroke-opacity: 0.8;
+    animation: scada-flow-along 800ms linear infinite;
+}
+
+/* The cleats of a running belt move from its start to its end. */
+@keyframes scada-cleats-along {
+    from {
+        stroke-dashoffset: 16;
+    }
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+[data-animations=full] .scada-cleats.is-running {
+    animation: scada-cleats-along 400ms linear infinite;
+}
+
+/* Run mode: the screen fills the window - its frame and name are a guide of the editor only. */
+[data-mode=run] .scada-screen {
+    display: none;
+}
+
+/* A locked cell lets the pointer through while editing (a background image, a member of a locked group). */
+[data-mode=edit] .joint-element:has(> * > .scada-shape[data-locked]),
+[data-mode=edit] .joint-link:has(> .scada-connection-frame[data-locked]) {
+    pointer-events: none;
+}
+
+/*
+ * The selection: the frames on the diagram in one color, the controls over it (the handles, the region of Shift + drag,
+ * the view in the minimap) in a lighter one in the dark theme. The frame of a shape is the one of the selection, its
+ * handles add none of their own: filled with the background, with their color under the pointer.
+ */
+.scada-canvas {
+    --selection: #0075f2;
+    --selection-control: #0075f2;
+    --jj-selection-frame-color: var(--selection);
+    --jj-selection-frame-radius: 2px;
+    --jj-selection-frame-pattern: solid;
+    --jj-selection-region-fill: var(--selection-control);
+    --jj-selection-region-border-color: var(--selection-control);
+    --jj-ft-border-color: transparent;
+    --jj-ft-handle-background: var(--color-paper);
+    --jj-ft-handle-border-color: var(--selection-control);
+    --jj-ft-handle-border-width: 1.5px;
+    --jj-ft-handle-hover-background: var(--selection-control);
+    --jj-ft-handle-hover-border-color: var(--selection-control);
+    --jj-ft-handle-hover-border-width: 1.5px;
+    --jj-ft-handle-active-background: var(--selection-control);
+    --jj-ft-handle-active-border-color: var(--selection-control);
+}
+
+[data-theme=dark] .scada-canvas {
+    --selection-control: #38bdf8;
+}
+
+/* The frame of a selected or hovered group: dashed (it draws nothing of its own). */
+.scada-group-frame {
+    --jj-selection-frame-pattern: dashed;
+}
+
+/*
+ * The hovered cell: framed as a selected one, faintly. The pointer goes through to the cell.
+ * WORKAROUND (@joint/react-plus 4.3.5, https://github.com/clientIO/joint-plus/issues/1008): the overlay ignores
+ * `pointerEvents` passed in `style`. Remove with the next release and use `style={{ pointerEvents: 'none' }}` on the
+ * `ElementOverlay` instead.
+ */
+.scada-hover {
+    pointer-events: none !important;
+}
+
+.scada-hover-frame {
+    border: var(--jj-selection-frame-width) var(--jj-selection-frame-pattern) var(--jj-selection-frame-color);
+    border-radius: var(--jj-selection-frame-radius);
+    opacity: 0.4;
+}
+
+/* A connection hovered or selected: outlined along its route, behind its paths (see `ConnectionFrame`). */
+.scada-connection-outline {
+    stroke: var(--selection);
+    stroke-linejoin: round;
+    stroke-linecap: square;
+}
+
+.scada-connection-outline.is-hover {
+    stroke-opacity: 0.4;
+}
+
+/* The handles of the selected connection: dots at its ends, smaller ones at its bends - ringed with the background,
+ * lifted a little from the line. */
+.scada-connection-end,
+.scada-connection-bend {
+    fill: var(--selection);
+    stroke: var(--color-paper);
+    stroke-width: 2.5;
+    cursor: move;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
+    /* Not a transform: the handles are placed by their `transform` attribute. */
+    transition: r 120ms ease-out;
+}
+
+.scada-connection-end:hover {
+    r: 12px;
+}
+
+.scada-connection-bend:hover {
+    r: 9px;
+}
+
+/* A press on the line of the selected connection adds a bend. */
+.scada-canvas .joint-vertices-path {
+    cursor: cell;
+}
+
+/* The badge of a selected group over its frame: its ID and how many elements it has. */
+.scada-group-badge {
+    font: 600 13px var(--font-body);
+    color: var(--selection);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* Run mode with a screen: it takes the whole window - the toolbar slides up out of the way, and down when the
+ * pointer comes to the top (the strip under it is a part of it: hovered with it) or a key focuses it. */
+.scada-app[data-screen=shown] {
+    position: relative;
+}
+
+.scada-app[data-screen=shown] .scada-toolbar {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 40;
+    transform: translateY(-100%);
+    transition: transform 200ms ease-out, box-shadow 200ms ease-out;
+}
+
+.scada-app[data-screen=shown] .scada-toolbar::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: 32px;
+}
+
+.scada-app[data-screen=shown] .scada-toolbar:is(:hover, :has(:focus-visible)) {
+    transform: translateY(0);
+    box-shadow: var(--shadow-panel);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scada-app[data-screen=shown] .scada-toolbar {
+        transition: none;
+    }
+}
+
+/* Run mode with a screen: nothing pans nor zooms it - no scrollbars, nothing to grab, no zoom keys. */
+.scada-app[data-screen=shown] .scada-scroller {
+    overflow: hidden;
+    cursor: default;
+}
+
+.scada-app[data-screen=shown] .scada-zoom-keys {
+    display: none;
+}
+
+/* The screen with the settings open: moved by its edge or its name and size (the pointer goes through it otherwise). */
+.scada-app[data-screen=editable] .scada-screen-edge {
+    pointer-events: stroke;
+    cursor: move;
+}
+
+.scada-app[data-screen=editable] .scada-screen-label {
+    pointer-events: bounding-box;
+    cursor: move;
+}
