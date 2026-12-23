@@ -9,14 +9,12 @@ import { addEffect, removeEffect, removeCellEffect, Effect } from '../diagram/ef
 import { openPortMenu, openPaperMenu, openChangeCellPicker } from '../actions/menu-actions';
 import { addNodeHoverTools, addEdgeHoverTools, removeCellTools } from '../actions/tools-actions';
 import { selectModel } from '../actions/selection-actions';
-import { loadYosysJSON, storeNodePositions } from '../actions/diagram-actions';
-import { openMessageDialog } from '../actions/dialog-actions';
+import { storeNodePositions } from '../actions/diagram-actions';
 import { getNetEdges, getNetDataEdges } from '../actions/wire-actions';
 // Utils
 import { isToolElement, scheduleToolsRemoval, cancelToolsRemoval } from '../diagram/tools/utils';
 
 import type { App } from '../app';
-import type { YosysJSON } from '../yosys/types';
 
 /**
  * DiagramController manages user interactions with the diagram nodes,
@@ -48,8 +46,6 @@ export default class DiagramController extends Controller<[App]> {
             'paper:pan': onPaperPan,
             'transform': onPaperTransform,
             // IO
-            'file:drop': onFileDrop,
-            'file:drop:invalid': onFileDropInvalid,
         });
 
         this.listenTo(scroller, {
@@ -87,7 +83,7 @@ function hideElementHover(app: App, elementView: dia.ElementView) {
 function onPortClick(app: App, elementView: dia.ElementView, _evt: dia.Event, portId: string) {
     const node = elementView.model;
     if (!(node instanceof HdlNode)) return;
-    openPortMenu(app, node, { portId });
+    openPortMenu(app, node, portId);
 }
 
 function onNodePointerClick(app: App, elementView: dia.ElementView<Node>, evt: dia.Event) {
@@ -252,16 +248,4 @@ function onPaperTransform(_app: App, _evt: dia.Event) {
 
     // Close any opened context toolbar so it doesn't appear in a wrong position when paper is transformed, for example when zooming
     ui.ContextToolbar.close();
-}
-
-// IO Interactions
-
-function onFileDrop(app: App, json: YosysJSON) {
-
-    loadYosysJSON(app, json);
-}
-
-function onFileDropInvalid(app: App) {
-
-    openMessageDialog(app, 'Invalid file', 'The file is not a valid JSON.');
 }

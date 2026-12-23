@@ -3,7 +3,7 @@
  * cells and nets can be highlighted (e.g. to show the selected diagram node).
  */
 
-export interface JsonPanelOptions {
+interface JsonPanelOptions {
     containerEl: HTMLElement;
     title?: string;
     /**

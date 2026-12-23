@@ -21,16 +21,15 @@ import {
     navigatorOptions
 } from './configs';
 // Actions
-import { loadYosysJSON } from './actions/diagram-actions';
-import { closeDialog } from './actions/dialog-actions';
 import { closeInspector } from './actions/inspector-actions';
 import { setToolbarDiagramName } from './actions/toolbar-actions';
+import { loadYosysFile } from './actions/diagram-actions';
 import { updateJSONPanel } from './actions/json-actions';
 // Yosys
 import { diagramToYosys } from './yosys/export';
 // Features
 import { enableFileDrop } from './features/file-drop';
-import Navigator from './features/Navigator';
+import { createNavigator } from './features/Navigator';
 import JsonPanel from './features/JsonPanel';
 import { createStencil } from './features/Stencil';
 import { startAvoidRouter } from './features/avoid-router';
@@ -38,7 +37,7 @@ import { startAvoidRouter } from './features/avoid-router';
 import type { mvc } from '@joint/plus';
 import type { RouterService } from '@joint/router-avoid';
 import type { Controller } from './system/controllers';
-import type { AppConfig, ColorScheme } from './types';
+import type { ColorScheme } from './types';
 import type { Model } from './diagram/types';
 import type { YosysJSON } from './yosys/types';
 
@@ -85,13 +84,6 @@ export class App extends Diagram {
     toolbar: ui.Toolbar;
 
     /**
-     * A custom navigator (a minimap + toolbar) for the diagram.
-     * @see https://docs.jointjs.com/api/ui/Navigator (minimap part)
-     * @tutorial https://docs.jointjs.com/learn/features/minimap
-     */
-    navigator: Navigator;
-
-    /**
      * A read-only panel displaying the Yosys JSON of the diagram.
      */
     jsonPanel: JsonPanel;
@@ -116,11 +108,7 @@ export class App extends Diagram {
 
     // Container elements
     paperContainerEl: HTMLElement;
-    toolbarContainerEl: HTMLElement;
-    navigatorContainerEl: HTMLElement;
     inspectorContainerEl: HTMLElement;
-    jsonContainerEl: HTMLElement;
-    stencilContainerEl: HTMLElement;
 
     // The name of the edited module
     private moduleName: string = appConfig.defaultModuleName;
@@ -128,14 +116,11 @@ export class App extends Diagram {
     // The loaded Yosys document (the other modules are exported unchanged)
     private yosysDocument: YosysJSON | null = null;
 
-    constructor(public el: HTMLElement, public config: AppConfig) {
+    constructor(public el: HTMLElement) {
         super(paperOptions);
-        this.paperContainerEl = this.el.querySelector('.paper-container') as HTMLElement;
-        this.toolbarContainerEl = this.el.querySelector('.toolbar-container') as HTMLElement;
-        this.inspectorContainerEl = this.el.querySelector('.inspector-container') as HTMLElement;
-        this.navigatorContainerEl = this.el.querySelector('.navigator-container') as HTMLElement;
-        this.jsonContainerEl = this.el.querySelector('.json-container') as HTMLElement;
-        this.stencilContainerEl = this.el.querySelector('.stencil-container') as HTMLElement;
+        const container = (name: string) => el.querySelector(`.${name}-container`) as HTMLElement;
+        this.paperContainerEl = container('paper');
+        this.inspectorContainerEl = container('inspector');
 
         // The color scheme of the system (the toolbar toggles it)
         this.setColorScheme(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -174,28 +159,21 @@ export class App extends Diagram {
             },
         });
         toolbar.render();
-        this.toolbarContainerEl.appendChild(toolbar.el);
+        container('toolbar').appendChild(toolbar.el);
         setToolbarDiagramName(this, this.moduleName);
 
         // Navigator
-        this.navigator = new Navigator({
-            ...navigatorOptions,
-            containerEl: this.navigatorContainerEl,
-            paperScroller: this.scroller
-        });
+        createNavigator(this.scroller, container('navigator'), navigatorOptions.paperOptions);
 
         // JSON Panel
         this.jsonPanel = new JsonPanel({
-            containerEl: this.jsonContainerEl,
+            containerEl: container('json'),
             title: 'Yosys JSON',
             collapsed: true
         });
 
         // Stencil
-        this.stencil = createStencil({
-            containerEl: this.stencilContainerEl,
-            paperScroller: this.scroller,
-        });
+        this.stencil = createStencil(this.scroller, container('stencil'));
 
         // Wire routing
         this.routerReady = startAvoidRouter(this.graph);
@@ -215,12 +193,7 @@ export class App extends Diagram {
         ];
         this.controllers.forEach(controller => controller.startListening());
 
-        // Features
-
-        enableFileDrop(this.paper, {
-            dropTarget: this.paperContainerEl,
-            format: 'json',
-        });
+        enableFileDrop(this.paperContainerEl, file => loadYosysFile(this, file));
     }
 
     /**
@@ -265,28 +238,5 @@ export class App extends Diagram {
      */
     getYosysJSON(): YosysJSON {
         return diagramToYosys(this.diagramData.toJSON(), this.yosysDocument, this.moduleName);
-    }
-
-    destroy() {
-        // Close any opened UI components
-        closeInspector(this);
-        closeDialog(this);
-        // Destroy controllers
-        this.controllers.forEach(controller => controller.stopListening());
-        // Remove JointJS instances
-        this.paper.remove();
-        this.scroller.remove();
-        this.tooltip.remove();
-        this.selection.remove();
-        this.toolbar.remove();
-        this.navigator.remove();
-        this.jsonPanel.remove();
-        this.stencil.remove();
-        this.routerReady.then(routerService => routerService.destroy());
-        this.keyboard.disable();
-    }
-
-    public loadYosysJSON(json: YosysJSON) {
-        loadYosysJSON(this, json);
     }
 }

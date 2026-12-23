@@ -1,5 +1,4 @@
 import { util } from '@joint/plus';
-import { config } from '../../configs/system';
 
 import type { dia } from '@joint/plus';
 import type { SystemNodeData, SystemDiagramJSON, SystemEdgeData } from '../types';
@@ -36,22 +35,6 @@ export function changeEdge(json: SystemDiagramJSON, parentData: ConnectionData, 
     }
 }
 
-export function insertNode<N extends SystemNodeData>(data: N, json: SystemDiagramJSON, parentData: ConnectionData, childData: ConnectionData) {
-    const nodeId = createNode(data, json);
-    changeEdge(json, parentData, childData, {
-        id: nodeId,
-        targetPortId: config.defaultInboundPortId
-    });
-    addEdge(json, {
-        id: nodeId,
-        portId: config.defaultOutboundPortId
-    }, {
-        id: childData.id,
-        portId: childData.portId
-    });
-    return nodeId;
-}
-
 export function addEdge(json: SystemDiagramJSON, parentData: ConnectionData, childData: ConnectionData) {
     const parent = json[parentData.id];
     if (!parent) return;
@@ -63,16 +46,6 @@ export function addEdge(json: SystemDiagramJSON, parentData: ConnectionData, chi
         sourcePortId: parentData.portId,
         targetPortId: childData.portId,
     });
-}
-
-export function appendNode<N extends SystemNodeData>(data: N, json: SystemDiagramJSON, parentData: ConnectionData) {
-    const childId = util.uuid();
-    createNode(data, json, childId);
-    addEdge(json, parentData, {
-        id: childId,
-        portId: config.defaultInboundPortId
-    });
-    return childId;
 }
 
 export function createNode<N extends SystemNodeData>(data: N, json: SystemDiagramJSON, id: dia.Cell.ID = util.uuid()) {
@@ -94,7 +67,7 @@ export function changeNode<N extends SystemNodeData>(json: SystemDiagramJSON, id
     });
 }
 
-export function removeEdgesFromNode(json: SystemDiagramJSON, id: dia.Cell.ID) {
+function removeEdgesFromNode(json: SystemDiagramJSON, id: dia.Cell.ID) {
     Object.keys(json).forEach((nodeId) => {
         const node = json[nodeId];
         if (node?.to) {
@@ -113,27 +86,6 @@ export function removeEdgesFromNode(json: SystemDiagramJSON, id: dia.Cell.ID) {
 export function removeNode(json: SystemDiagramJSON, id: dia.Cell.ID) {
     removeEdgesFromNode(json, id);
     delete json[id];
-}
-
-export function getNodeEdges(json: SystemDiagramJSON, id: dia.Cell.ID) {
-    const node = json[id];
-    if (!node || !node.to) return [];
-    return node.to.map(target => `${id}-${target.id}`);
-}
-
-export function sortChildren(json: SystemDiagramJSON, id: dia.Cell.ID, graph: dia.Graph, coordinate: 'x' | 'y' = 'x') {
-    const node = json[id];
-    if (!node || !node.to) return;
-    node.to = util.sortBy(node.to, (target) => {
-        const targetEl = graph.getCell(target.id) as dia.Element;
-        return targetEl.getBBox().center()[coordinate];
-    });
-}
-
-export function sortNodes(json: SystemDiagramJSON, graph: dia.Graph, coordinate: 'x' | 'y' = 'x') {
-    Object.keys(json).forEach((id) => {
-        sortChildren(json, id, graph, coordinate);
-    });
 }
 
 /**

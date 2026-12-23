@@ -9,7 +9,6 @@ import * as systemPaperOptions from '../system/configs/paper-options';
 import type { NodeData } from './types';
 import type { SystemDiagramContext } from '../system/diagram/types';
 
-export type DiagramOptions = dia.Paper.Options;
 
 export default class Diagram implements SystemDiagramContext<NodeData> {
 
@@ -39,7 +38,7 @@ export default class Diagram implements SystemDiagramContext<NodeData> {
      */
     history: dia.CommandManager;
 
-    constructor(paperOptions: DiagramOptions = {}) {
+    constructor(paperOptions: dia.Paper.Options = {}) {
 
         this.diagramData = new DiagramData<NodeData>();
 

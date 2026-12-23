@@ -2,9 +2,8 @@
  * @file Definitions of the HDL cell registry.
  * Every Yosys cell type supported by the editor is described by a `CellDefinition`.
  * The definition is the single source of truth for the diagram shape, the ports,
- * the inspector parameters, the picker dialog and the Yosys JSON conversion.
+ * the inspector parameters, the stencil and the Yosys JSON conversion.
  */
-import type { YosysValue } from '../yosys/types';
 
 /**
  * Side of the node the port is placed on.
@@ -14,8 +13,7 @@ export type PortSide = 'WEST' | 'EAST' | 'SOUTH';
 export type PortDirection = 'in' | 'out';
 
 /**
- * Normalized cell parameters as stored in the diagram data,
- * e.g. `{ WIDTH: 8, SIGNED: 0 }`.
+ * Cell parameters as stored in the diagram data (named as in Yosys), e.g. `{ A_WIDTH: 8, A_SIGNED: 0 }`.
  */
 export type CellParameters = Record<string, number | string>;
 
@@ -25,6 +23,8 @@ export interface CellPortDefinition {
     direction: PortDirection;
     /** Defaults to WEST for inputs and EAST for outputs */
     side?: PortSide;
+    /** Name displayed next to the pin, inside the symbol */
+    name?: string;
     /** Clock inputs are drawn with a clock triangle */
     clock?: boolean;
     /** Name of the parameter defining the active level of the port (bubble when 0) */
@@ -36,12 +36,13 @@ export interface CellPortDefinition {
 export interface CellParameterDefinition {
     label: string;
     /**
-     * - `width`: a positive integer (bus width)
+     * - `width`: the width of a data port (the cell is made as wide as the wire it's added to)
+     * - `count`: another positive integer (e.g. the number of the select bits)
      * - `boolean`: 0 or 1
      * - `polarity`: 1 = active high / rising edge, 0 = active low / falling edge
      * - `bits`: a binary constant (MSB first) as wide as the `WIDTH` parameter
      */
-    type: 'width' | 'boolean' | 'polarity' | 'bits';
+    type: 'width' | 'count' | 'boolean' | 'polarity' | 'bits';
     default: number | string;
     hint?: string;
 }
@@ -51,19 +52,15 @@ export interface CellDefinition {
     type: string;
     /** Diagram shape type used to render the cell */
     shape: string;
-    /** Registry group (picker dialog section) */
+    /** Registry group (stencil section) */
     group: string;
-    /** Short name displayed in the picker and the inspector */
+    /** Short name displayed in the inspector */
     name: string;
     description: string;
     /** Key of the symbol drawn by the shape (shape specific) */
     symbol: string;
     ports: CellPortDefinition[];
     parameters: Record<string, CellParameterDefinition>;
-    /** Convert the normalized parameters to the Yosys cell parameters */
-    toYosysParameters: (parameters: CellParameters) => Record<string, YosysValue>;
-    /** Convert the Yosys cell parameters to the normalized parameters */
-    fromYosysParameters: (parameters: Record<string, YosysValue>) => CellParameters;
 }
 
 export interface CellGroupDefinition {

@@ -48,12 +48,5 @@ export default abstract class SystemEdge<
     getNetSource(): dia.Link.EndJSON {
         return this.get(Attribute.NetSource) || this.source();
     }
-
-    /**
-     * Type guard to check if the cell is a SystemEdge.
-     */
-    static isEdge(cell: dia.Cell): cell is SystemEdge {
-        return cell.get('type') === TYPE;
-    }
 }
 

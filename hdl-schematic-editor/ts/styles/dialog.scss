@@ -1,31 +1,22 @@
 .joint-dialog {
     font-family: var(--font);
 
-    // The cell picker: a stencil of cards (see `CellOption`)
-    .joint-stencil {
+    // The cell picker: the stencil of the cells
+    .cell-picker {
+        position: relative;
+        height: 500px;
+
+        .joint-stencil {
+            position: absolute;
+            inset: 0;
+        }
+
         .joint-paper {
             background-color: var(--background);
         }
 
-        .cell-option-body {
-            fill: var(--background);
-            stroke: var(--border);
-            transition: fill 0.15s, stroke 0.15s;
-        }
-
-        .joint-element:hover .cell-option-body {
-            fill: var(--muted);
-            stroke: var(--ring-strong);
-        }
-
-        .cell-option-label {
-            fill: var(--foreground);
-            font-family: var(--font);
-        }
-
-        .cell-option-description {
-            fill: var(--muted-foreground);
-            font-family: var(--font);
+        .joint-element {
+            cursor: pointer;
         }
     }
 

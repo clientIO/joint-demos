@@ -21,7 +21,7 @@ export const applicationModelNamespace = {
 /**
  * Add any system shape model overrides here if needed in the future
  */
-export const systemModelOverrides = {
+const systemModelOverrides = {
     [Edge.type]: Edge,
     [Trunk.type]: Trunk,
     [Junction.type]: Junction,

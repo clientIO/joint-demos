@@ -9,7 +9,7 @@
  * - a port assembled from several sources reads it through a Join node,
  * - constant bits are read from Constant nodes.
  */
-import { resolveCellDefinition, toInt } from '../registry';
+import { fromYosysParameters, resolveCellDefinition, toInt } from '../registry';
 import { NodeTypes, Attribute } from '../diagram/const';
 
 import type { YosysBit, YosysJSON, YosysModule, YosysDirection } from './types';
@@ -44,7 +44,7 @@ export function getTopModuleName(document: YosysJSON): string {
 /**
  * Identifiers of the diagram nodes created from the Yosys module.
  */
-export const NodeId = {
+const NodeId = {
     port: (name: string) => `port:${name}`,
     cell: (name: string) => `cell:${name}`,
 };
@@ -63,8 +63,8 @@ export function yosysToDiagram(document: YosysJSON, moduleName: string): Diagram
     const drivers = new Map<number, Driver>();
     // `${nodeId}/${portId}` -> width of the driving port
     const driverWidths = new Map<string, number>();
-    // `${nodeId}/${portId}` -> bits of the driving port
-    const driverBits = new Map<string, string>();
+    // bits of the driving port -> the port
+    const bitsToDriver = new Map<string, PortRef>();
     // ports reading bits
     const riders: Array<PortRef & { bits: YosysBit[] }> = [];
 
@@ -77,7 +77,7 @@ export function yosysToDiagram(document: YosysJSON, moduleName: string): Diagram
             }
         });
         driverWidths.set(key(nodeId, portId), bits.length);
-        driverBits.set(key(nodeId, portId), bits.join(','));
+        bitsToDriver.set(bits.join(','), { nodeId, portId });
     };
 
     const connect = (source: PortRef, target: PortRef) => {
@@ -94,22 +94,17 @@ export function yosysToDiagram(document: YosysJSON, moduleName: string): Diagram
 
     Object.entries(module.ports || {}).forEach(([name, port]) => {
         const nodeId = NodeId.port(name);
-        if (port.direction === 'output') {
-            json[nodeId] = {
-                type: NodeTypes.Output,
-                [Attribute.Name]: name,
-                [Attribute.Width]: port.bits.length,
-                to: []
-            } as NodeData;
+        // Note: `inout` ports are treated as inputs
+        const isOutput = port.direction === 'output';
+        json[nodeId] = {
+            type: isOutput ? NodeTypes.Output : NodeTypes.Input,
+            [Attribute.Name]: name,
+            [Attribute.Width]: port.bits.length,
+            to: []
+        } as NodeData;
+        if (isOutput) {
             riders.push({ nodeId, portId: 'A', bits: port.bits });
         } else {
-            // Note: `inout` ports are treated as inputs
-            json[nodeId] = {
-                type: NodeTypes.Input,
-                [Attribute.Name]: name,
-                [Attribute.Width]: port.bits.length,
-                to: []
-            } as NodeData;
             addDriver(nodeId, 'Y', port.bits);
         }
     });
@@ -126,7 +121,7 @@ export function yosysToDiagram(document: YosysJSON, moduleName: string): Diagram
                 type: definition.shape,
                 [Attribute.Name]: name,
                 [Attribute.CellType]: cell.type,
-                [Attribute.Parameters]: definition.fromYosysParameters(cell.parameters || {}),
+                [Attribute.Parameters]: fromYosysParameters(definition, cell.parameters),
                 [Attribute.CellAttributes]: cell.attributes || {},
                 to: []
             } as NodeData;
@@ -223,7 +218,7 @@ export function yosysToDiagram(document: YosysJSON, moduleName: string): Diagram
         const ranges: BitRange[] = [];
         let lo = 0;
         runs.forEach((run) => {
-            const length = getRunLength(run);
+            const length = run.kind === 'driver' ? run.hi - run.lo + 1 : run.kind === 'constant' ? run.bits.length : 1;
             ranges.push([lo, lo + length - 1]);
             lo += length;
         });
@@ -252,16 +247,12 @@ export function yosysToDiagram(document: YosysJSON, moduleName: string): Diagram
     // Net names of the cell outputs
 
     const portNames = new Set(Object.keys(module.ports || {}));
-    const bitsToDriver = new Map<string, string>();
-    driverBits.forEach((bits, driverKey) => bitsToDriver.set(bits, driverKey));
     Object.entries(module.netnames || {}).forEach(([name, net]) => {
         if (net.hide_name || portNames.has(name)) return;
-        const driverKey = bitsToDriver.get(net.bits.join(','));
-        if (!driverKey) return;
-        const [nodeId, portId] = splitKey(driverKey);
-        const node = json[nodeId];
+        const { nodeId, portId } = bitsToDriver.get(net.bits.join(',')) || {};
+        const node = nodeId && json[nodeId];
         if (!node || node.type === NodeTypes.Input) return;
-        node[Attribute.NetNames] = { ...node[Attribute.NetNames] as object, [portId]: name };
+        node[Attribute.NetNames] = { ...node[Attribute.NetNames] as object, [portId!]: name };
     });
 
     return json;
@@ -303,14 +294,6 @@ function getRuns(bits: YosysBit[], drivers: Map<number, Driver>): Run[] {
     return runs;
 }
 
-function getRunLength(run: Run): number {
-    switch (run.kind) {
-        case 'driver': return run.hi - run.lo + 1;
-        case 'constant': return run.bits.length;
-        default: return 1;
-    }
-}
-
 /**
  * The direction of a generic block port. Submodule instances
  * take the direction from the module definition.
@@ -337,9 +320,4 @@ export function portIdToRange(portId: string): BitRange {
 
 function key(nodeId: string, portId: string) {
     return `${nodeId}\n${portId}`;
-}
-
-function splitKey(driverKey: string): [string, string] {
-    const [nodeId, portId] = driverKey.split('\n');
-    return [nodeId, portId];
 }

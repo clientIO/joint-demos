@@ -5,7 +5,7 @@
     "target": "ES6",
     "lib": [
       "dom",
-      "ES2017"
+      "ES2019"
     ],
     "strict": true,
     "strictFunctionTypes": false,

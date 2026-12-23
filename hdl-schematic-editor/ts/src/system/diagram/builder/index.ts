@@ -3,12 +3,13 @@ import { layoutCells } from './layouts/elk-layout';
 import { extractGraphCells, setNodeAttribute, isNodeJSON } from './utils';
 import { setCustomPosition } from '../custom-positions';
 import { extractNodesIds } from '../data/utils';
-import { SystemEdge, SystemJunction, SystemTrunk } from '../models';
+import { SystemEdge, SystemJunction, SystemObstacle, SystemTrunk } from '../models';
 import { Attribute } from '../const';
 import { runAfterLayout } from '../../../diagram/utils';
 
 import type { dia } from '@joint/plus';
 import type { BuildNode, BuildDiagramOptions } from './types';
+import type { SystemNode } from '../models';
 import type { SystemDiagramJSON, SystemTypedNodeData } from '../types';
 
 export * from './types';
@@ -131,13 +132,45 @@ function updateGraph(graph: dia.Graph, json: SystemDiagramJSON, buildNode: Build
     // The junctions which are not in the graph yet (they are placed once they are connected)
     const newJunctionIds = junctions.filter(junction => !graph.getCell(junction.id!)).map(junction => junction.id!);
 
+    // The obstacles of the nodes are kept, they're updated once the nodes are
+    const nodeIdSet = new Set(nodeIds.map(String));
+    const obstacles = graph.getElements().filter(element => SystemObstacle.isObstacle(element) && nodeIdSet.has(String(element.get('parent'))));
+
     graph.syncCells([
         ...nodes,
         ...junctions,
+        ...obstacles,
         ...edges,
     ], { remove: true });
 
     newJunctionIds.forEach((id) => placeJunction(graph, graph.getCell(id) as SystemJunction));
+    nodeIds.forEach((id) => updateObstacle(graph, graph.getCell(id) as SystemNode));
+}
+
+/**
+ * The label of a node is drawn outside of the node: the label area is an obstacle for the wires
+ * (see `SystemObstacle`), embedded in the node so it moves with it.
+ */
+function updateObstacle(graph: dia.Graph, node: SystemNode) {
+    let obstacle = graph.getCell(`${node.id}~obstacle`) as SystemObstacle | undefined;
+    // A node replaced by a node of another type lost its embedded obstacle
+    if (obstacle && !node.getEmbeddedCells().includes(obstacle)) {
+        obstacle.remove();
+        obstacle = undefined;
+    }
+    const [rect] = node.getLabelsRelativeRects();
+    if (!rect) {
+        obstacle?.remove();
+        return;
+    }
+    const bbox = new g.Rect(rect).offset(node.position());
+    if (obstacle) {
+        obstacle.set({ position: bbox.topLeft().toJSON(), size: { width: bbox.width, height: bbox.height }});
+        return;
+    }
+    obstacle = new SystemObstacle({ id: `${node.id}~obstacle`, position: bbox.topLeft().toJSON(), size: { width: bbox.width, height: bbox.height }});
+    graph.addCell(obstacle);
+    node.embed(obstacle);
 }
 
 function getJunctionId(sourceId: dia.Cell.ID, sourcePortId?: string): string {
@@ -235,4 +268,9 @@ export async function layoutGraph(
     runAfterLayout(graph, setFixedPositions);
 
     await layoutCells(graph, cells, { disableOptimalOrderHeuristic });
+
+    // The layout moves the nodes without their embedded obstacles
+    graph.getElements().filter(SystemObstacle.isObstacle).forEach((obstacle) => {
+        updateObstacle(graph, obstacle.getParentCell() as SystemNode);
+    });
 }

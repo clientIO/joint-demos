@@ -2,8 +2,6 @@ import type { dia } from '@joint/plus';
 import type { Attribute } from './const';
 import type DiagramData from './data/DiagramData';
 
-export type NodeType = string;
-
 export interface NodeCustomPosition {
     refId?: dia.Cell.ID;
     x: number;

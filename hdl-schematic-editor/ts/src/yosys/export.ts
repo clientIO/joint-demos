@@ -5,7 +5,7 @@
  * Input ports read the bits of the connected output port. Split, Join and Constant
  * nodes do not exist in Yosys - they only select, concatenate or create bits.
  */
-import { resolveCellDefinition } from '../registry';
+import { resolveCellDefinition, toYosysParameters } from '../registry';
 import { NodeTypes, Attribute } from '../diagram/const';
 import { portIdToRange } from './import';
 
@@ -13,7 +13,7 @@ import type { YosysBit, YosysCell, YosysJSON, YosysModule, YosysNetName, YosysPo
 import type { BitRange, BlockPort, DiagramJSON, NodeData } from '../diagram/types';
 import type { CellParameters } from '../registry';
 
-export const CREATOR = 'JointJS+ HDL Schematic Editor';
+const CREATOR = 'JointJS+ HDL Schematic Editor';
 
 const TOP_ATTRIBUTE = '00000000000000000000000000000001';
 
@@ -23,22 +23,10 @@ const TOP_ATTRIBUTE = '00000000000000000000000000000001';
  */
 export function diagramToYosys(diagram: DiagramJSON, document: YosysJSON | null, moduleName: string): YosysJSON {
     const module = diagramToYosysModule(diagram, document?.modules[moduleName]);
-    const modules: Record<string, YosysModule> = {};
-    let replaced = false;
-    Object.entries(document?.modules || {}).forEach(([name, otherModule]) => {
-        if (name === moduleName) {
-            modules[name] = module;
-            replaced = true;
-        } else {
-            modules[name] = otherModule;
-        }
-    });
-    if (!replaced) {
-        modules[moduleName] = module;
-    }
     return {
         creator: document?.creator || CREATOR,
-        modules
+        // An existing module keeps its position
+        modules: { ...document?.modules, [moduleName]: module }
     };
 }
 
@@ -161,7 +149,7 @@ function diagramToYosysModule(diagram: DiagramJSON, originalModule?: YosysModule
                 });
                 const definition = resolveCellDefinition(cellType);
                 const parameters = definition
-                    ? definition.toYosysParameters(node[Attribute.Parameters] as CellParameters || {})
+                    ? toYosysParameters(definition, node[Attribute.Parameters] as CellParameters || {})
                     : (node[Attribute.Parameters] || {}) as Record<string, YosysValue>;
                 cells[name] = {
                     hide_name: name.startsWith('$') ? 1 : 0,

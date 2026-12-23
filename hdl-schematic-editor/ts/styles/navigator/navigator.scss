@@ -23,7 +23,12 @@
             gap: 4px;
         }
 
-        // The icon buttons (the icons are the tokens of the theme, see `Navigator.ts`)
+        // The icon buttons (the icons are the tokens of the theme)
+        [data-type="fullscreen"] { --icon: var(--icon-maximize); }
+        :root:fullscreen & [data-type="fullscreen"] { --icon: var(--icon-minimize); }
+        [data-type="zoomToFit"] { --icon: var(--icon-scan); }
+        [data-name="minimap"] { --icon: var(--icon-map); }
+
         button {
             width: 32px;
             height: 32px;

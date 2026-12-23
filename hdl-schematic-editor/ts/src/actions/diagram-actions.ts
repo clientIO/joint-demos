@@ -1,12 +1,9 @@
+import { util } from '@joint/plus';
 // Diagram
 import { Attribute, NodeTypes, LAYOUT_BATCH_NAME } from '../diagram/const';
 import { layoutGraph } from '../system/diagram/builder';
 import { extractNodesIds } from '../system/diagram/data/utils';
-import { HdlNode } from '../diagram/models';
 import {
-    appendNodeToPort,
-    prependNodeToPort,
-    insertNodeOnEdge,
     replaceNodeData,
     disconnectInputPort,
     snapToGrid
@@ -16,11 +13,10 @@ import {
     getDefaultConstantData,
     getDefaultInputData,
     getDefaultOutputData,
-    getDataWidth
 } from '../diagram/data/defaults';
 // Yosys
 import { getTopModuleName, yosysToDiagram } from '../yosys/import';
-import { getDefaultParameters, resolveCellDefinition } from '../registry';
+import { getCellWidth, getDefaultParameters, resolveCellDefinition } from '../registry';
 // Config
 import { appConfig } from '../configs';
 // Actions
@@ -79,6 +75,14 @@ export async function loadYosysJSON(app: App, document: YosysJSON) {
 }
 
 /**
+ * Loads the given example netlist (see `appConfig.examples`).
+ */
+export async function loadExample(app: App, file: string) {
+    const response = await fetch(`assets/examples/${file}`);
+    await loadYosysJSON(app, await response.json());
+}
+
+/**
  * Lays out the diagram with ELK and stores the new positions in the data (it can be undone).
  * The links are then routed by the avoid router.
  */
@@ -89,10 +93,11 @@ export async function layoutDiagram(app: App) {
     // so the same diagram is always laid out the same way (e.g. after loading or with the
     // "Auto layout" button), whatever the order of the cells in the graph is after the edits.
     await layoutGraph(graph, false, extractNodesIds(diagramData.toJSON()));
-    // Align the nodes (and so the pins and the wires) to the grid
+    // Align the nodes (and so the pins and the wires) to the grid, with their obstacles
     graph.getElements().forEach((element) => {
+        if (element.isEmbedded()) return;
         const { x, y } = snapToGrid(element.position());
-        element.position(x, y);
+        element.position(x, y, { deep: true });
     });
     storeNodePositions(app);
 }
@@ -168,24 +173,14 @@ export function removeEdge(app: App, edge: Edge) {
     });
 }
 
-/**
- * Get the width of the given port (1 if unknown).
- */
-export function getPortWidth(element: dia.Element, portId: string): number {
-    return (element instanceof HdlNode) ? element.getPortWidth(portId) : 1;
-}
-
 // Adding nodes
 
-export function addInputNode(app: App, position: dia.Point): Node {
+/**
+ * Creates a node from the given data at the given position.
+ */
+export function addNode(app: App, data: NodeData, position: dia.Point): Node {
     const { diagramData, graph } = app;
-    const id = diagramData.createNode({ ...getDefaultInputData(diagramData.toJSON()), position: snapToGrid(position) });
-    return graph.getCell(id) as Node;
-}
-
-export function addOutputNode(app: App, position: dia.Point): Node {
-    const { diagramData, graph } = app;
-    const id = diagramData.createNode({ ...getDefaultOutputData(diagramData.toJSON()), position: snapToGrid(position) });
+    const id = diagramData.createNode({ ...data, position: snapToGrid(position) });
     return graph.getCell(id) as Node;
 }
 
@@ -221,52 +216,6 @@ export function addDroppedNode(app: App, element: dia.Element): Node {
     return graph.getCell(element.id) as Node;
 }
 
-export function addCellNode(app: App, definition: CellDefinition, position: dia.Point): Node {
-    const { diagramData, graph } = app;
-    const id = diagramData.createNode({ ...getDefaultCellData(definition, diagramData.toJSON()), position: snapToGrid(position) });
-    return graph.getCell(id) as Node;
-}
-
-/**
- * Appends a new cell driven by the given output port. The cell is as wide as the port.
- */
-export function appendCellNode(app: App, definition: CellDefinition, node: dia.Element, portId: string): Node {
-    const data = getDefaultCellData(definition, app.diagramData.toJSON(), getPortWidth(node, portId));
-    return appendNodeToPort(app, data, node, portId);
-}
-
-/**
- * Appends a new module output driven by the given output port.
- */
-export function appendOutputNode(app: App, node: dia.Element, portId: string): Node {
-    const data = getDefaultOutputData(app.diagramData.toJSON(), getPortWidth(node, portId));
-    return appendNodeToPort(app, data, node, portId);
-}
-
-/**
- * Prepends a new cell driving the given input port. The cell is as wide as the port.
- */
-export function prependCellNode(app: App, definition: CellDefinition, node: dia.Element, portId: string): Node {
-    const data = getDefaultCellData(definition, app.diagramData.toJSON(), getPortWidth(node, portId));
-    return prependNodeToPort(app, data, node, portId);
-}
-
-/**
- * Prepends a new module input driving the given input port.
- */
-export function prependInputNode(app: App, node: dia.Element, portId: string): Node {
-    const data = getDefaultInputData(app.diagramData.toJSON(), getPortWidth(node, portId));
-    return prependNodeToPort(app, data, node, portId);
-}
-
-/**
- * Prepends a new constant driving the given input port.
- */
-export function prependConstantNode(app: App, node: dia.Element, portId: string): Node {
-    const data = getDefaultConstantData(getPortWidth(node, portId));
-    return prependNodeToPort(app, data, node, portId);
-}
-
 /**
  * Disconnects the wire driving the given input port.
  */
@@ -278,25 +227,12 @@ export function disconnectPort(app: App, node: dia.Element, portId: string) {
 }
 
 /**
- * Inserts a new cell on the given edge. The cell is as wide as the wire.
- */
-export function insertCellNode(app: App, definition: CellDefinition, edge: Edge): Node {
-    const data = getDefaultCellData(definition, app.diagramData.toJSON(), edge.getBusWidth());
-    return insertNodeOnEdge(app, data, edge);
-}
-
-/**
  * Changes the type of the given cell. The name and the width are kept,
  * the wires connected to the ports which do not exist anymore are removed.
  */
 export function changeCellType(app: App, cell: HdlCell, definition: CellDefinition) {
-    const { diagramData } = app;
-    const currentData = diagramData.get(cell.id as string) as NodeData;
-    const parameters = getDefaultParameters(definition);
-    const width = getDataWidth(currentData);
-    if (width && 'WIDTH' in parameters) {
-        parameters.WIDTH = width;
-    }
+    const current = cell.getDefinition();
+    const parameters = getDefaultParameters(definition, current ? getCellWidth(current, cell.getParameters()) : undefined);
     replaceNodeData(app, cell.id, {
         type: definition.shape as NodeData['type'],
         [Attribute.CellType]: definition.type,
@@ -309,48 +245,35 @@ export function changeCellType(app: App, cell: HdlCell, definition: CellDefiniti
 /**
  * Downloads the current diagram as a Yosys JSON file.
  */
-export function downloadYosysJSON(app: App, {
-    fileName = 'netlist.json'
-} = {}): void {
-    const str = JSON.stringify(app.getYosysJSON(), null, 2);
-    const bytes = new TextEncoder().encode(str);
-    const blob = new Blob([bytes], { type: 'application/json' });
-    const el = window.document.createElement('a');
-    el.href = window.URL.createObjectURL(blob);
-    el.download = fileName;
-    document.body.appendChild(el);
-    el.click();
-    document.body.removeChild(el);
+export function downloadYosysJSON(app: App, fileName = 'netlist.json') {
+    const blob = new Blob([JSON.stringify(app.getYosysJSON(), null, 2)], { type: 'application/json' });
+    util.downloadBlob(blob, fileName);
+}
+
+/**
+ * Loads the given Yosys JSON file (opened or dropped by the user).
+ */
+export async function loadYosysFile(app: App, file: File) {
+    let json: YosysJSON;
+    try {
+        json = JSON.parse(await file.text());
+    } catch {
+        openMessageDialog(app, 'Invalid file', 'The file is not a valid JSON.');
+        return;
+    }
+    loadYosysJSON(app, json);
 }
 
 /**
  * Opens a file dialog to load a Yosys JSON file.
  */
-export function openFileDialog(app: App, {
-    accept = '.json'
-}) {
-
+export function openFileDialog(app: App) {
     const fileInput = document.createElement('input');
-    fileInput.setAttribute('type', 'file');
-    fileInput.setAttribute('accept', accept);
+    fileInput.type = 'file';
+    fileInput.accept = '.json';
     fileInput.onchange = () => {
         const file = fileInput.files?.[0];
-        if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = (evt) => {
-            let json: YosysJSON;
-            try {
-                json = JSON.parse(evt.target!.result as string);
-            } catch {
-                openMessageDialog(app, 'Invalid file', 'The file is not a valid JSON.');
-                return;
-            }
-            loadYosysJSON(app, json);
-        };
-
-        reader.readAsText(file);
+        if (file) loadYosysFile(app, file);
     };
-
     fileInput.click();
 }

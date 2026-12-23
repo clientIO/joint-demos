@@ -1,7 +1,7 @@
 import { dia, util } from '@joint/plus';
 import { Attribute } from '../const';
 import { config } from '../../configs/system';
-import { SystemJunction } from '../models';
+import { SystemJunction, SystemObstacle } from '../models';
 
 import type { SystemEdge } from '../models';
 import type { DiagramCells } from './types';
@@ -38,6 +38,8 @@ export function extractGraphCells(graph: dia.Graph, nodeIds?: dia.Cell.ID[]): Di
     }
 
     elements.forEach(element => {
+        // The obstacles move with their nodes
+        if (SystemObstacle.isObstacle(element)) return;
         if (element.get(Attribute.CustomPosition)) {
             if (graph.getConnectedLinks(element).length > 0) {
                 throw new Error('Relative position can not be currently used with links');

@@ -267,14 +267,6 @@ export default abstract class HdlNode<A extends HdlNodeAttributes = HdlNodeAttri
         return port ? port.width : 1;
     }
 
-    /**
-     * Get the port the user most likely wants to connect to (or from).
-     */
-    getPrimaryPortId(direction: PortDirection): string | null {
-        const port = this.getPortDefinitions().find(port => port.direction === direction && port.side !== 'SOUTH');
-        return port ? port.id : null;
-    }
-
     getInspectorConfig(): InspectorConfig {
         return {
             ...super.getInspectorConfig(),
@@ -287,19 +279,6 @@ export default abstract class HdlNode<A extends HdlNodeAttributes = HdlNodeAttri
             inputs: {}
         };
     }
-}
-
-/**
- * Distribute the given number of ports evenly along a side of the given length.
- * The positions are aligned to the grid.
- */
-export function distribute(count: number, length: number, grid = 10): number[] {
-    const positions: number[] = [];
-    const step = length / (count + 1);
-    for (let i = 1; i <= count; i++) {
-        positions.push(Math.round(step * i / grid) * grid);
-    }
-    return positions;
 }
 
 /**

@@ -17,7 +17,7 @@ const SIZE = 40;
 const RADIUS = 13;
 
 /**
- * An arithmetic or comparison operator, drawn as a circle with the operator symbol.
+ * An operator (e.g. arithmetic, comparison, reduction), drawn as a circle with the operator symbol.
  */
 export default class Operator extends HdlCell {
 
@@ -54,12 +54,13 @@ export default class Operator extends HdlCell {
     }
 
     getPortDefinitions(): HdlPort[] {
-        // Length of the pin to reach the circle at y = 10 (and y = 30)
-        const inputLength = Math.round(SIZE / 2 - Math.sqrt(RADIUS * RADIUS - 100));
         const inputs = this.getSidePorts('WEST');
         const outputs = this.getSidePorts('EAST');
+        // A single input in the middle, two inputs at y = 10 and y = 30. The pins reach the circle.
+        const inputYs = inputs.length === 1 ? [SIZE / 2] : [10, 30];
+        const pinLength = (y: number) => Math.round(SIZE / 2 - Math.sqrt(RADIUS * RADIUS - (y - SIZE / 2) ** 2));
         return [
-            ...inputs.map((port, index) => this.createPort(port, 0, index === 0 ? 10 : 30, { length: inputLength })),
+            ...inputs.map((port, index) => this.createPort(port, 0, inputYs[index], { length: pinLength(inputYs[index]) })),
             ...outputs.map(port => this.createPort(port, SIZE, SIZE / 2, { length: SIZE / 2 - RADIUS })),
         ];
     }

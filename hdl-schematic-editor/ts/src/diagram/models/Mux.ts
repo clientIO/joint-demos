@@ -17,7 +17,7 @@ const HEIGHT = 60;
 const PIN_LENGTH = 10;
 
 /**
- * A 2-to-1 multiplexer drawn as a trapezoid. The select input is at the bottom.
+ * A multiplexer drawn as a trapezoid. The select input is at the bottom.
  */
 export default class Mux extends HdlCell {
 
@@ -49,8 +49,7 @@ export default class Mux extends HdlCell {
         const selects = this.getSidePorts('SOUTH');
         const outputs = this.getSidePorts('EAST');
         return [
-            // Pin names show which input is selected by S = 0 and S = 1
-            ...inputs.map((port, index) => this.createPort(port, 0, index === 0 ? 20 : 40, { name: `${index}` })),
+            ...inputs.map((port, index) => this.createPort(port, 0, index === 0 ? 20 : 40)),
             // The bottom edge of the trapezoid is at y = 55 in the middle
             ...selects.map(port => this.createPort(port, WIDTH / 2, HEIGHT, { length: 5 })),
             ...outputs.map(port => this.createPort(port, WIDTH, HEIGHT / 2)),

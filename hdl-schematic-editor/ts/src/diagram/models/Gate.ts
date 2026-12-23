@@ -32,7 +32,7 @@ interface GateSymbol {
  * Distinctive-shape (IEEE Std 91) gate symbols drawn in a 50x40 box.
  * The inputs are at x=0, the output at x=50, y=20.
  */
-export const gateSymbols: Record<string, GateSymbol> = {
+const gateSymbols: Record<string, GateSymbol> = {
     and: {
         body: 'M 10 5 H 25 A 15 15 0 0 1 25 35 H 10 Z',
         inputLength: 10,

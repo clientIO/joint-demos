@@ -1,11 +1,11 @@
 import { util, mvc } from '@joint/plus';
-import { removeEdge, removeNode, sortChildren, insertNode, appendNode, createNode, changeNode, addEdge, changeEdge } from './utils';
+import { removeEdge, removeNode, createNode, changeNode, addEdge, changeEdge } from './utils';
 
 import type { dia } from '@joint/plus';
 import type { ConnectionData } from './utils';
 import type { SystemDiagramJSON, SystemNodeData, ToEdge } from '../types';
 
-export interface DiagramSetOptions extends mvc.ModelSetOptions {
+interface DiagramSetOptions extends mvc.ModelSetOptions {
     disableOptimalOrderHeuristic?: boolean;
     build?: boolean;
 }
@@ -26,14 +26,6 @@ export default class DiagramData<N extends SystemNodeData> extends mvc.Model<Sys
                 removeNode(json, id);
             });
         }, options);
-    }
-
-    insertNode(data: N, parentData: ConnectionData, childData: ConnectionData, options: DiagramSetOptions = {}) {
-        return this.setData<dia.Cell.ID>((json) => insertNode(data, json, parentData, childData), options);
-    }
-
-    appendNode(data: N, parentData: ConnectionData, options: DiagramSetOptions = {}) {
-        return this.setData<dia.Cell.ID>((json) => appendNode(data, json, parentData), options);
     }
 
     createNode(data: N, id: dia.Cell.ID = util.uuid(), options: DiagramSetOptions = {}) {
@@ -58,14 +50,6 @@ export default class DiagramData<N extends SystemNodeData> extends mvc.Model<Sys
 
     changeEdge(parentData: ConnectionData, childData: ConnectionData, edge: Partial<ToEdge<N>>, options: DiagramSetOptions = {}) {
         return this.setData((json) => changeEdge(json, parentData, childData, edge), options);
-    }
-
-    sortChildren(id: dia.Cell.ID, graph: dia.Graph, options: DiagramSetOptions = {}) {
-        return this.setData((json) => sortChildren(json, id, graph), options);
-    }
-
-    sortNodes(graph: dia.Graph, options: DiagramSetOptions = {}) {
-        return this.setData((json) => sortChildren(json, graph.id, graph), options);
     }
 
     runInBatch<T>(batchName: string, action: () => T, options: DiagramSetOptions = {}): T {

@@ -29,10 +29,6 @@ export default abstract class HdlCell<A extends HdlCellAttributes = HdlCellAttri
         return this.get(Attribute.Parameters) || {};
     }
 
-    getParameter(name: string, defaultValue = 0): number {
-        return toInt(this.getParameters()[name], defaultValue);
-    }
-
     /**
      * The registry port definitions grouped by the node side.
      */
@@ -52,6 +48,7 @@ export default abstract class HdlCell<A extends HdlCellAttributes = HdlCellAttri
             direction: port.direction,
             side: getPortSide(port),
             width: port.width(parameters),
+            name: port.name,
             clock: port.clock,
             inverted: port.polarity ? toInt(parameters[port.polarity], 1) === 0 : false,
             x,
@@ -82,6 +79,7 @@ export default abstract class HdlCell<A extends HdlCellAttributes = HdlCellAttri
                 : parameter.label;
             switch (parameter.type) {
                 case 'width':
+                case 'count':
                     parameterInputs[key] = { type: 'number', label, group: 'parameters', min: 1, max: 256 };
                     break;
                 case 'boolean':
@@ -132,6 +130,6 @@ export default abstract class HdlCell<A extends HdlCellAttributes = HdlCellAttri
     }
 }
 
-export function getPortSide(port: CellPortDefinition): PortSide {
+function getPortSide(port: CellPortDefinition): PortSide {
     return port.side || (port.direction === 'in' ? 'WEST' : 'EAST');
 }

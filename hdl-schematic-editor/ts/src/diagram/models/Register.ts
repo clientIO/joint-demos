@@ -17,16 +17,6 @@ const BODY_HEIGHT = 60;
 const PIN_LENGTH = 10;
 
 /**
- * Pin names displayed inside the register symbol.
- */
-const pinNames: Record<string, string> = {
-    D: 'D',
-    EN: 'EN',
-    Q: 'Q',
-    ARST: 'R',
-};
-
-/**
  * Vertical positions of the west side pins (on the grid).
  */
 const westPinY: Record<string, number> = {
@@ -78,9 +68,9 @@ export default class Register extends HdlCell {
         const resets = this.getSidePorts('SOUTH');
         const outputs = this.getSidePorts('EAST');
         return [
-            ...inputs.map((port, index) => this.createPort(port, 0, westPinY[port.id] ?? 20 + index * 10, { name: pinNames[port.id] })),
-            ...resets.map(port => this.createPort(port, WIDTH / 2, BODY_HEIGHT + PIN_LENGTH, { name: pinNames[port.id] })),
-            ...outputs.map(port => this.createPort(port, WIDTH, OUTPUT_PIN_Y, { name: pinNames[port.id] })),
+            ...inputs.map((port, index) => this.createPort(port, 0, westPinY[port.id] ?? 20 + index * 10)),
+            ...resets.map(port => this.createPort(port, WIDTH / 2, BODY_HEIGHT + PIN_LENGTH)),
+            ...outputs.map(port => this.createPort(port, WIDTH, OUTPUT_PIN_Y)),
         ];
     }
 }

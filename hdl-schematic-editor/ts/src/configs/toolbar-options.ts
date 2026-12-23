@@ -89,7 +89,7 @@ export const tools: ui.Toolbar.Options['tools'] = [
     {
         type: 'button',
         name: 'example',
-        text: 'Load example',
+        text: 'Examples',
         group: 'right'
     },
     {

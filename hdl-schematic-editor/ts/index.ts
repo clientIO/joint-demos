@@ -2,20 +2,12 @@ import 'core-js/stable';
 import 'regenerator-runtime/runtime';
 import './styles/theme.css';
 import './styles/main.scss';
-import { App } from './src/app';
 import { setTheme } from '@joint/plus';
-
-const appEl = document.getElementById('app') as HTMLDivElement;
-
-fetch('assets/examples/counter.json')
-    .then(res => res.json())
-    .then((example) => {
-        // Initialize the application with loaded configuration
-        const app = new App(appEl, { example });
-        // Load the example netlist
-        app.loadYosysJSON(example);
-    }).catch((err) => {
-        console.warn('Failed to load the example:', err);
-    });
+import { App } from './src/app';
+import { appConfig } from './src/configs';
+import { loadExample } from './src/actions/diagram-actions';
 
 setTheme('minimal');
+
+const app = new App(document.getElementById('app') as HTMLDivElement);
+loadExample(app, appConfig.examples[0].file);

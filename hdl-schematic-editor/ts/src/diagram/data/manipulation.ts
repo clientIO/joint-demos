@@ -14,7 +14,7 @@ import type { PortDirection } from '../../registry';
  * Get the port of the node data the user most likely wants to connect to (or from).
  * It's the first port (not at the bottom) of the given direction.
  */
-export function getDataPrimaryPortId(data: NodeData, direction: PortDirection): string | null {
+function getDataPrimaryPortId(data: NodeData, direction: PortDirection): string | null {
     switch (data.type) {
         case NodeTypes.Input:
         case NodeTypes.Constant:
@@ -43,75 +43,41 @@ const NEW_NODE_GAP = 60;
  */
 const NEW_NODE_SIZE = { width: 50, height: 40 };
 
-const GRID_SIZE = Theme.GridSize;
-
 /**
  * Align the point to the paper grid.
  */
-export function snapToGrid({ x, y }: dia.Point): dia.Point {
-    return {
-        x: Math.round(x / GRID_SIZE) * GRID_SIZE,
-        y: Math.round(y / GRID_SIZE) * GRID_SIZE
-    };
+export function snapToGrid(point: dia.Point): dia.Point {
+    return new g.Point(point).snapToGrid(Theme.GridSize).toJSON();
 }
 
 /**
- * Creates a new node driven by the given output port.
- * The node is placed to the right of the port.
+ * Creates a new node connected to the given port: an output port drives the new node
+ * (placed to the right), an input port is driven by it (placed to the left,
+ * the current driver of the port is disconnected).
  */
-export function appendNodeToPort(diagram: Diagram, data: NodeData, sourceNode: dia.Element, sourcePortId: string): Node {
+export function addNodeToPort(diagram: Diagram, data: NodeData, node: dia.Element, portId: string, direction: PortDirection): Node {
     const { diagramData, graph } = diagram;
+    const isOutput = direction === 'out';
 
-    const portCenter = sourceNode.getPortCenter(sourcePortId);
+    const portCenter = node.getPortCenter(portId);
     const position = snapToGrid({
-        x: portCenter.x + NEW_NODE_GAP,
+        x: portCenter.x + (isOutput ? NEW_NODE_GAP : -NEW_NODE_GAP - NEW_NODE_SIZE.width),
         y: portCenter.y - NEW_NODE_SIZE.height / 2
     });
 
     const id = util.uuid();
-    diagramData.runInBatch('append-node', () => {
+    diagramData.runInBatch('add-node-to-port', () => {
+        if (!isOutput) disconnectInputPort(diagram, node.id, portId);
         diagramData.createNode({ ...data, position }, id);
-        const targetPortId = getDataPrimaryPortId(data, 'in');
-        if (!targetPortId) return;
-        diagramData.addEdge({
-            id: sourceNode.id,
-            portId: sourcePortId
-        }, {
-            id,
-            portId: targetPortId
-        });
-    });
-
-    return graph.getCell(id) as Node;
-}
-
-/**
- * Creates a new node driving the given input port.
- * The current driver of the port (if any) is disconnected.
- * The node is placed to the left of the port.
- */
-export function prependNodeToPort(diagram: Diagram, data: NodeData, targetNode: dia.Element, targetPortId: string): Node {
-    const { diagramData, graph } = diagram;
-
-    const portCenter = targetNode.getPortCenter(targetPortId);
-    const position = snapToGrid({
-        x: portCenter.x - NEW_NODE_GAP - NEW_NODE_SIZE.width,
-        y: portCenter.y - NEW_NODE_SIZE.height / 2
-    });
-
-    const id = util.uuid();
-    diagramData.runInBatch('prepend-node', () => {
-        disconnectInputPort(diagram, targetNode.id, targetPortId);
-        diagramData.createNode({ ...data, position }, id);
-        const sourcePortId = getDataPrimaryPortId(data, 'out');
-        if (!sourcePortId) return;
-        diagramData.addEdge({
-            id,
-            portId: sourcePortId
-        }, {
-            id: targetNode.id,
-            portId: targetPortId
-        });
+        const newPortId = getDataPrimaryPortId(data, isOutput ? 'in' : 'out');
+        if (!newPortId) return;
+        const port = { id: node.id, portId };
+        const newPort = { id, portId: newPortId };
+        if (isOutput) {
+            diagramData.addEdge(port, newPort);
+        } else {
+            diagramData.addEdge(newPort, port);
+        }
     });
 
     return graph.getCell(id) as Node;
@@ -131,7 +97,8 @@ export function insertNodeOnEdge(diagram: Diagram, data: NodeData, link: dia.Lin
         throw new Error('Link must have both source and target nodes');
     }
 
-    const middle = getLinkRoute(link).pointAtLength(getLinkRoute(link).length() / 2) || new g.Point();
+    const route = getLinkRoute(link);
+    const middle = route.pointAtLength(route.length() / 2) || new g.Point();
     const position = snapToGrid({
         x: middle.x - NEW_NODE_SIZE.width / 2,
         y: middle.y - NEW_NODE_SIZE.height / 2

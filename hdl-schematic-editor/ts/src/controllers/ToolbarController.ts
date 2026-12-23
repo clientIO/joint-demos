@@ -1,6 +1,7 @@
 import { Controller } from '../system/controllers';
 // Actions
-import { downloadYosysJSON, openFileDialog, resetDiagram, loadYosysJSON, layoutDiagram } from '../actions/diagram-actions';
+import { downloadYosysJSON, openFileDialog, resetDiagram, layoutDiagram } from '../actions/diagram-actions';
+import { openExampleMenu } from '../actions/menu-actions';
 
 import type { App } from '../app';
 
@@ -26,12 +27,12 @@ export default class ToolbarController extends Controller<[App]> {
 
 function onSavePointerClick(app: App) {
 
-    downloadYosysJSON(app, { fileName: `${app.getModuleName()}.json` });
+    downloadYosysJSON(app, `${app.getModuleName()}.json`);
 }
 
 function onLoadPointerClick(app: App) {
 
-    openFileDialog(app, { accept: '.json' });
+    openFileDialog(app);
 }
 
 function onNewPointerClick(app: App) {
@@ -39,9 +40,9 @@ function onNewPointerClick(app: App) {
     resetDiagram(app);
 }
 
-function onExamplePointerClick(app: App) {
+function onExamplePointerClick(app: App, evt: MouseEvent) {
 
-    loadYosysJSON(app, app.config.example);
+    openExampleMenu(app, evt.currentTarget as HTMLElement);
 }
 
 function onLayoutPointerClick(app: App) {
