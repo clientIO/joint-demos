@@ -1,0 +1,143 @@
+{
+  "creator": "Yosys 0.70+188 (git sha1 fe9ad1a83, Release, Clang /workspace/YoWASP/yosys/wasi-sdk-33.0-x86_64-linux/share/cmake/../..//bin/clang++ 22.1.0)",
+  "modules": {
+    "parity": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "parity.v:2.1-10.10"
+      },
+      "ports": {
+        "data": {
+          "direction": "input",
+          "bits": [ 2, 3, 4, 5, 6, 7, 8, 9 ]
+        },
+        "parity_bit": {
+          "direction": "input",
+          "bits": [ 10 ]
+        },
+        "check": {
+          "direction": "input",
+          "bits": [ 11 ]
+        },
+        "error": {
+          "direction": "output",
+          "bits": [ 12 ]
+        }
+      },
+      "cells": {
+        "$parity.v:8$reduce_xor$1": {
+          "hide_name": 1,
+          "type": "$reduce_xor",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000001000",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "parity.v:8.21-8.26"
+          },
+          "port_directions": {
+            "A": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 2, 3, 4, 5, 6, 7, 8, 9 ],
+            "Y": [ 13 ]
+          }
+        },
+        "$parity.v:9$logic_and$3": {
+          "hide_name": 1,
+          "type": "$logic_and",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000001",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000001",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "parity.v:9.20-9.53"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 11 ],
+            "B": [ 14 ],
+            "Y": [ 12 ]
+          }
+        },
+        "$parity.v:9$ne$2": {
+          "hide_name": 1,
+          "type": "$ne",
+          "parameters": {
+            "A_SIGNED": "00000000000000000000000000000000",
+            "A_WIDTH": "00000000000000000000000000000001",
+            "B_SIGNED": "00000000000000000000000000000000",
+            "B_WIDTH": "00000000000000000000000000000001",
+            "Y_WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "parity.v:9.30-9.52"
+          },
+          "port_directions": {
+            "A": "input",
+            "B": "input",
+            "Y": "output"
+          },
+          "connections": {
+            "A": [ 13 ],
+            "B": [ 10 ],
+            "Y": [ 14 ]
+          }
+        }
+      },
+      "netnames": {
+        "$parity.v:9$ne$2_Y": {
+          "hide_name": 1,
+          "bits": [ 14 ],
+          "attributes": {
+            "src": "parity.v:9.30-9.52"
+          }
+        },
+        "check": {
+          "hide_name": 0,
+          "bits": [ 11 ],
+          "attributes": {
+            "src": "parity.v:5.11-5.16"
+          }
+        },
+        "computed": {
+          "hide_name": 0,
+          "bits": [ 13 ],
+          "attributes": {
+            "src": "parity.v:8.10-8.18"
+          }
+        },
+        "data": {
+          "hide_name": 0,
+          "bits": [ 2, 3, 4, 5, 6, 7, 8, 9 ],
+          "attributes": {
+            "src": "parity.v:3.17-3.21"
+          }
+        },
+        "error": {
+          "hide_name": 0,
+          "bits": [ 12 ],
+          "attributes": {
+            "src": "parity.v:6.12-6.17"
+          }
+        },
+        "parity_bit": {
+          "hide_name": 0,
+          "bits": [ 10 ],
+          "attributes": {
+            "src": "parity.v:4.11-4.21"
+          }
+        }
+      }
+    }
+  }
+}
